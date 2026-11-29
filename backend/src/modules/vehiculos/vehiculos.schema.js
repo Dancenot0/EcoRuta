@@ -57,21 +57,31 @@ const capacidadSchema = z.preprocess(
     .optional()
 );
 
-const placaSchema = z
-  .string({
-    error: (issue) =>
-      issue.input === undefined
-        ? 'La placa es obligatoria.'
-        : 'La placa debe ser texto.',
-  })
-  .trim()
-  .toUpperCase()
-  .min(3, 'La placa debe tener al menos 3 caracteres.')
-  .max(10, 'La placa no puede superar 10 caracteres.')
-  .regex(
-    /^[A-Z0-9-]+$/,
-    'La placa solo puede contener letras, números y guiones (sin espacios).'
-  );
+// Formato de placa colombiana de camiones y vehículos de servicio: 3 letras y 3 números (ABC123).
+export const PATRON_PLACA = /^[A-Z]{3}[0-9]{3}$/;
+
+/**
+ * Deja la placa en un único formato antes de validarla y guardarla:
+ * mayúsculas, sin espacios y sin guiones. Así "tur-101", "TUR 101" y "TUR101"
+ * son la misma placa y la restricción UNIQUE de la base sí detecta el duplicado (RF-08).
+ */
+export const normalizarPlaca = (valor) =>
+  typeof valor === 'string' ? valor.toUpperCase().replace(/[\s-]/g, '') : valor;
+
+const placaSchema = z.preprocess(
+  normalizarPlaca,
+  z
+    .string({
+      error: (issue) =>
+        issue.input === undefined
+          ? 'La placa es obligatoria.'
+          : 'La placa debe ser texto.',
+    })
+    .regex(
+      PATRON_PLACA,
+      'La placa debe tener 3 letras y 3 números, por ejemplo ABC123 (también se acepta ABC-123 o ABC 123, y se guarda como ABC123).'
+    )
+);
 
 const estadoSchema = z.enum(ESTADOS_VEHICULO, { error: MENSAJE_ESTADO });
 

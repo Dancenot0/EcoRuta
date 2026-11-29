@@ -256,7 +256,7 @@
       ],
       "body": {
         "type": "json",
-        "raw": "{\n  \"placa\": \"EKO-901\",\n  \"numero_interno\": \"C-09\",\n  \"marca\": \"Hino\",\n  \"modelo\": \"500 Compactador\",\n  \"capacidad_toneladas\": 12,\n  \"estado\": \"disponible\"\n}",
+        "raw": "{\n  \"placa\": \"EKO901\",\n  \"numero_interno\": \"C-09\",\n  \"marca\": \"Hino\",\n  \"modelo\": \"500 Compactador\",\n  \"capacidad_toneladas\": 12,\n  \"estado\": \"disponible\"\n}",
         "form": []
       }
     },
@@ -264,7 +264,7 @@
       "_id": "req-vehiculos-placa-duplicada",
       "colId": "ecoruta-auth-eco-3",
       "containerId": "",
-      "name": "16. Vehículos - Placa repetida (debe dar 409) (RF-08)",
+      "name": "16. Vehículos - Placa repetida escrita con guion, tur-101 = TUR101 (debe dar 409) (RF-08)",
       "url": "http://localhost:3000/api/admin/vehiculos",
       "method": "POST",
       "sortNum": 160000,
@@ -282,7 +282,7 @@
       ],
       "body": {
         "type": "json",
-        "raw": "{\n  \"placa\": \"TUR101\",\n  \"marca\": \"Chevrolet\",\n  \"estado\": \"disponible\"\n}",
+        "raw": "{\n  \"placa\": \"tur-101\",\n  \"marca\": \"Chevrolet\",\n  \"estado\": \"disponible\"\n}",
         "form": []
       }
     },

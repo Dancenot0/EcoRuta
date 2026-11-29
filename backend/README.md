@@ -20,7 +20,7 @@ Módulo de servidor y API REST para EcoRuta (Seminario de Actualización I · Un
 ## 1.2 API de vehículos (ECO-8)
 
 - **RF-07 a RF-09, RNF-04:** CRUD en `backend/src/modules/vehiculos/` sobre la tabla `vehiculos` (`database/migrations/1795219200002_crear-vehiculos.sql`).
-- **Placa única:** la placa se normaliza a mayúsculas y la restricción `UNIQUE` de PostgreSQL (`23505`) responde **409 Conflict** en español.
+- **Placa única:** antes de validar, la placa se pasa a mayúsculas y se le quitan espacios y guiones (`tur-101`, `TUR 101` y `TUR101` se guardan como `TUR101`). Debe tener el formato `ABC123` (3 letras y 3 números). Si ya existe, la restricción `UNIQUE` de PostgreSQL (`23505`) responde **409 Conflict** en español. Buscar `?buscar=TUR-101` también encuentra `TUR101`.
 - **Estados operativos:** `disponible`, `en_servicio`, `mantenimiento`, `fuera_de_servicio` validados con Zod y `CHECK`.
 - **Desactivación lógica:** desactivar cambia `activo = FALSE` sin eliminar el historial.
 
@@ -56,7 +56,7 @@ npm run dev
 # Iniciar en producción
 npm start
 
-# Ejecutar pruebas automatizadas (103 en total: 101 activas y 2 de integración omitidas sin base)
+# Ejecutar pruebas automatizadas (118 en total: 116 activas y 2 de integración omitidas sin base)
 npm test
 
 # Crear o actualizar el administrador inicial (RF-05)
@@ -186,13 +186,13 @@ Filtros opcionales por query (un valor vacío se ignora):
 ```bash
 cd backend
 npm install
-npm test            # 101 aprobadas sin base; no necesita base de datos
+npm test            # 116 aprobadas sin base; no necesita base de datos
 npm run test:watch  # modo interactivo
 ```
 
 La capa `pg` se simula con `vi.mock`. Si se define `TEST_DATABASE_URL` con un PostgreSQL alcanzable
 (rama `test` de Neon o base local), se ejecutan además 2 pruebas de integración reales que crean y
-eliminan un usuario temporal: la suite completa queda en **103/103**. Registro de casos, resultados y
+eliminan un usuario temporal: la suite completa queda en **118/118**. Registro de casos, resultados y
 evidencia: [`../docs/pruebas.md`](../docs/pruebas.md).
 
 Pendiente por dependencia del backend: pruebas de conductores (RNF-16), porque sus endpoints aún no existen en `Dev`. Los endpoints de vehículos (`ECO-8`) ya cuentan con pruebas unitarias y de API en `tests/vehiculos.test.js`.

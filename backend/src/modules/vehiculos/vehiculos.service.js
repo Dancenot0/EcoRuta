@@ -1,4 +1,5 @@
 import { query } from '../../config/db.js';
+import { normalizarPlaca } from './vehiculos.schema.js';
 
 const COLUMNAS_VEHICULO =
   'id, placa, numero_interno, marca, modelo, capacidad_toneladas, estado, activo, creado_en';
@@ -49,8 +50,11 @@ export const listarVehiculos = async ({ estado, activo = 'true', buscar } = {}) 
   if (buscar) {
     parametros.push(`%${buscar}%`);
     const indice = parametros.length;
+    // La placa se guarda sin guiones ni espacios: buscar "TUR-101" también debe encontrar TUR101.
+    parametros.push(`%${normalizarPlaca(buscar)}%`);
+    const indicePlaca = parametros.length;
     condiciones.push(
-      `(placa ILIKE $${indice} OR COALESCE(numero_interno, '') ILIKE $${indice} OR COALESCE(marca, '') ILIKE $${indice} OR COALESCE(modelo, '') ILIKE $${indice})`
+      `(placa ILIKE $${indice} OR COALESCE(numero_interno, '') ILIKE $${indice} OR COALESCE(marca, '') ILIKE $${indice} OR COALESCE(modelo, '') ILIKE $${indice} OR placa ILIKE $${indicePlaca})`
     );
   }
 

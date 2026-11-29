@@ -107,7 +107,7 @@ describe('GET /api/admin/vehiculos (RF-07)', () => {
     const [sql, params] = query.mock.calls[0];
     expect(sql).toMatch(/WHERE estado = \$1 AND \(placa ILIKE \$2/);
     expect(sql).not.toMatch(/activo = TRUE/);
-    expect(params).toEqual(['mantenimiento', '%TUR%']);
+    expect(params).toEqual(['mantenimiento', '%TUR%', '%TUR%']);
   });
 
   it('ignora filtros vacíos (?estado=&buscar=)', async () => {
@@ -176,7 +176,7 @@ describe('GET /api/admin/vehiculos/:id (RF-07)', () => {
 describe('POST /api/admin/vehiculos (RF-07, RF-08, RF-09, RNF-04)', () => {
   it('registra un vehículo válido con 201, normaliza placa a mayúsculas y asigna estado disponible por defecto', async () => {
     query.mockResolvedValue({
-      rows: [{ ...FILA_VEHICULO, id: 10, placa: 'LFL-420', capacidad_toneladas: '12.00' }],
+      rows: [{ ...FILA_VEHICULO, id: 10, placa: 'LFL420', capacidad_toneladas: '12.00' }],
     });
 
     const res = await request(app)
@@ -192,11 +192,11 @@ describe('POST /api/admin/vehiculos (RF-07, RF-08, RF-09, RNF-04)', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.mensaje).toMatch(/registrado/i);
-    expect(res.body.datos.placa).toBe('LFL-420');
+    expect(res.body.datos.placa).toBe('LFL420');
     expect(res.body.datos.capacidad_toneladas).toBe(12);
     expect(query).toHaveBeenCalledWith(
       expect.stringMatching(/INSERT INTO vehiculos/),
-      ['LFL-420', 'ECO-015', 'Hino', '500', 12, 'disponible']
+      ['LFL420', 'ECO-015', 'Hino', '500', 12, 'disponible']
     );
   });
 
@@ -232,7 +232,11 @@ describe('POST /api/admin/vehiculos (RF-07, RF-08, RF-09, RNF-04)', () => {
     ['sin placa', {}, 'placa'],
     ['placa muy corta', { placa: 'AB' }, 'placa'],
     ['placa mayor a 10 caracteres', { placa: 'PLACA123456' }, 'placa'],
-    ['placa con espacios internos', { placa: 'ABC 123' }, 'placa'],
+    ['placa con solo 2 letras', { placa: 'AB1234' }, 'placa'],
+    ['placa con formato de moto', { placa: 'ABC12D' }, 'placa'],
+    ['placa con caracteres especiales', { placa: 'ABC_123' }, 'placa'],
+    ['placa solo con guiones', { placa: '---' }, 'placa'],
+    ['placa numérica', { placa: 123456 }, 'placa'],
     ['estado inválido', { placa: 'ABC123', estado: 'reparando' }, 'estado'],
     ['capacidad cero', { placa: 'ABC123', capacidad_toneladas: 0 }, 'capacidad_toneladas'],
     ['capacidad negativa', { placa: 'ABC123', capacidad_toneladas: -5 }, 'capacidad_toneladas'],
@@ -252,6 +256,80 @@ describe('POST /api/admin/vehiculos (RF-07, RF-08, RF-09, RNF-04)', () => {
       expect.arrayContaining([expect.objectContaining({ campo })])
     );
     expect(query).not.toHaveBeenCalled();
+  });
+});
+
+describe('Formato único de placa: sin guiones ni espacios y en mayúsculas (RF-08)', () => {
+  it.each(['TUR101', 'tur101', 'TUR-101', 'tur-101', 'TUR 101', '  Tur - 101  ', 'T-U-R-1-0-1'])(
+    'guarda "%s" como TUR101 para que la placa única no se pueda evitar',
+    async (placaEnviada) => {
+      query.mockResolvedValue({ rows: [FILA_VEHICULO] });
+
+      const res = await request(app)
+        .post('/api/admin/vehiculos')
+        .set('Authorization', `Bearer ${tokenAdmin()}`)
+        .send({ placa: placaEnviada });
+
+      expect(res.status).toBe(201);
+      const [, params] = query.mock.calls[0];
+      expect(params[0]).toBe('TUR101');
+    }
+  );
+
+  it('responde 409 si se registra TUR-101 cuando ya existe TUR101, y el mensaje muestra la placa normalizada', async () => {
+    const errorPg = new Error('duplicate key value violates unique constraint "vehiculos_placa_key"');
+    errorPg.code = '23505';
+    query.mockRejectedValue(errorPg);
+
+    const res = await request(app)
+      .post('/api/admin/vehiculos')
+      .set('Authorization', `Bearer ${tokenAdmin()}`)
+      .send({ placa: 'tur-101' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('Placa duplicada');
+    expect(res.body.mensaje).toMatch(/TUR101/);
+    expect(query.mock.calls[0][1][0]).toBe('TUR101');
+  });
+
+  it('normaliza también la placa al editar (PUT)', async () => {
+    query.mockResolvedValue({ rows: [{ ...FILA_VEHICULO, placa: 'TUR109' }] });
+
+    const res = await request(app)
+      .put('/api/admin/vehiculos/1')
+      .set('Authorization', `Bearer ${tokenAdmin()}`)
+      .send({ placa: 'tur-109' });
+
+    expect(res.status).toBe(200);
+    expect(query).toHaveBeenCalledWith(
+      expect.stringMatching(/UPDATE vehiculos[\s\S]*SET placa = \$1/),
+      ['TUR109', 1]
+    );
+  });
+
+  it('explica el formato esperado cuando la placa no lo cumple', async () => {
+    const res = await request(app)
+      .post('/api/admin/vehiculos')
+      .set('Authorization', `Bearer ${tokenAdmin()}`)
+      .send({ placa: 'AB-12' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.mensaje).toMatch(/3 letras y 3 números/);
+    expect(res.body.mensaje).toMatch(/ABC123/);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('la búsqueda con guion (buscar=TUR-101) también encuentra la placa guardada como TUR101', async () => {
+    query.mockResolvedValue({ rows: [FILA_VEHICULO] });
+
+    const res = await request(app)
+      .get('/api/admin/vehiculos?buscar=TUR-101')
+      .set('Authorization', `Bearer ${tokenAdmin()}`);
+
+    expect(res.status).toBe(200);
+    const [sql, params] = query.mock.calls[0];
+    expect(sql).toMatch(/OR placa ILIKE \$2\)/);
+    expect(params).toEqual(['%TUR-101%', '%TUR101%']);
   });
 });
 
