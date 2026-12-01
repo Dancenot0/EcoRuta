@@ -56,7 +56,7 @@ npm run dev
 # Iniciar en producción
 npm start
 
-# Ejecutar pruebas automatizadas (118 en total: 116 activas y 2 de integración omitidas sin base)
+# Ejecutar pruebas automatizadas (185 en total: 172 activas y 13 de integración omitidas sin base)
 npm test
 
 # Crear o actualizar el administrador inicial (RF-05)
@@ -235,16 +235,22 @@ Cuerpo de `POST` (en `PUT`/`PATCH` todos son opcionales):
 ```bash
 cd backend
 npm install
-npm test            # 116 aprobadas sin base; no necesita base de datos
+npm test            # 172 aprobadas sin base; no necesita base de datos
 npm run test:watch  # modo interactivo
 ```
 
 La capa `pg` se simula con `vi.mock`. Si se define `TEST_DATABASE_URL` con un PostgreSQL alcanzable
-(rama `test` de Neon o base local), se ejecutan además 2 pruebas de integración reales que crean y
-eliminan un usuario temporal: la suite completa queda en **118/118**. Registro de casos, resultados y
-evidencia: [`../docs/pruebas.md`](../docs/pruebas.md).
+(rama `test` de Neon o base local, con las migraciones aplicadas), se ejecutan además 13 pruebas de
+integración reales: login con un usuario temporal (`tests/integracion-neon.test.js`) y vehículos y
+conductores con placa, documento y licencia repetidos (`tests/integracion-entrega2.test.js`). Crean sus
+propios datos y los borran al terminar: la suite completa queda en **185/185**. Registro de casos,
+resultados y evidencia: [`../docs/pruebas.md`](../docs/pruebas.md).
 
-Pendiente por dependencia del backend: pruebas de conductores (RNF-16), porque sus endpoints aún no existen en `Dev`. Los endpoints de vehículos (`ECO-8`) ya cuentan con pruebas unitarias y de API en `tests/vehiculos.test.js`.
+| Archivo | Qué prueba |
+|---|---|
+| `tests/vehiculos.test.js` | API de vehículos (ECO-8), 62 pruebas |
+| `tests/conductores.test.js` | API de conductores (ECO-9), 56 pruebas |
+| `tests/integracion-entrega2.test.js` | Vehículos y conductores contra la base real (RNF-16), 11 pruebas |
 
 ### Manuales
 
