@@ -194,7 +194,7 @@ El registro detallado (paso, resultado esperado, resultado obtenido y fecha) est
 4. Pulsar «Cerrar sesión»: se borra el token y la aplicación vuelve a `/login`.
 5. Sin sesión, abrir `http://localhost:5173/dashboard`: redirige a `/login` con el aviso «Inicia sesión para continuar».
 
-Las capturas de esta verificación están en [`docs/evidencia/entrega-1/`](docs/evidencia/entrega-1/README.md).
+Las capturas de esta verificación están en [`docs/evidencia/entrega-1/`](docs/evidencia/entrega-1/README.md). Las de vehículos, conductores y el dashboard de la entrega 2 están en [`docs/evidencia/entrega-2/`](docs/evidencia/entrega-2/README.md).
 
 ## URLs públicas
 
@@ -208,7 +208,7 @@ Las credenciales de demostración se envían por Teams el día de cada cierre.
 | Entrega | Contenido | Cierre | Release | Estado |
 |---------|-----------|--------|---------|--------|
 | 1 | Acceso administrativo | lun 23 nov 2026 | `semana-1` | Entregada |
-| 2 | Vehículos, conductores y dashboard | lun 30 nov 2026 | `semana-2` | En Proceso |
+| 2 | Vehículos, conductores y dashboard | lun 30 nov 2026 | `semana-2` | Entregada |
 | 3 | Rutas, mapa y primera URL pública | lun 7 dic 2026 | `semana-3` | Pendiente |
 | 4 | Programación y cierre | lun 14 dic 2026 | `semana-4` | Pendiente |
 
