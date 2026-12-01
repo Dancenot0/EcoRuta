@@ -6,12 +6,15 @@ import { SECCIONES } from '../components/nav.js';
 import HomePage from '../pages/publico/HomePage';
 import LoginPage from '../pages/publico/LoginPage';
 import DashboardPage from '../pages/admin/DashboardPage';
+import VehiculosPage from '../pages/admin/vehiculos/VehiculosPage';
+import RegistrarVehiculoPage from '../pages/admin/vehiculos/RegistrarVehiculoPage';
+import DetalleVehiculoPage from '../pages/admin/vehiculos/DetalleVehiculoPage';
 import SeccionPage from '../pages/admin/SeccionPage';
 import ConductoresPage from '../pages/admin/conductores/ConductoresPage';
 import ConductorPerfilPage from '../pages/admin/conductores/ConductorPerfilPage';
 
 // Secciones del menú que ya tienen su propia pantalla; las demás muestran SeccionPage.
-const CON_PANTALLA = ['/dashboard', '/conductores'];
+const CON_PANTALLA = ['/dashboard', '/vehiculos', '/conductores'];
 
 export default function AppRouter() {
   return (
@@ -25,6 +28,10 @@ export default function AppRouter() {
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/vehiculos" element={<VehiculosPage />} />
+              <Route path="/vehiculos/nuevo" element={<RegistrarVehiculoPage />} />
+              <Route path="/vehiculos/:id" element={<DetalleVehiculoPage />} />
+              <Route path="/vehiculos/:id/editar" element={<RegistrarVehiculoPage />} />
               <Route path="/conductores" element={<ConductoresPage />} />
               <Route path="/conductores/nuevo" element={<ConductorPerfilPage />} />
               <Route path="/conductores/:id" element={<ConductorPerfilPage />} />
