@@ -19,6 +19,15 @@ export function fechaCorta(valor) {
   return `${d}/${m}/${a}`;
 }
 
+// creado_en es una fecha con hora en UTC (TIMESTAMPTZ). Se muestra en hora de Colombia:
+// si no, un registro hecho después de las 7:00 p. m. aparecería con el día siguiente.
+export function fechaRegistro(valor) {
+  if (!valor) return '—';
+  const fecha = new Date(valor);
+  if (Number.isNaN(fecha.getTime())) return '—';
+  return fecha.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
 export function diasHasta(fecha) {
   const f = soloFecha(fecha);
   if (!f) return null;

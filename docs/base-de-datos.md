@@ -194,13 +194,13 @@ Las dos sentencias van en una transacción. El mapa lee solo `ultima_posicion`.
 
 `database/seeds/001_datos_prueba.sql` (ficticio): 3 turnos, 5 vehículos (uno por cada estado), 4 conductores, 4 rutas (una suspendida y una sin trazado), puntos de recolección de ejemplo y 2 programaciones para el camión 1 y el camión 2 de la simulación.
 
-`database/seeds/002_puntos_recoleccion_reales.sql` (real, ECO-37): reemplaza los 5 puntos ficticios de `001_datos_prueba.sql` por **42 puntos de recolección reales** distribuidos en **15 barrios** (empezando por los 8 barrios de las rutas de ejemplo con 3 puntos por barrio). Todas las coordenadas fueron consultadas en OpenStreetMap y validadas dentro de [`frontend/public/geo/zona-urbana.geojson`](../frontend/public/geo/zona-urbana.geojson).
-
 - Es útil para probar las validaciones: TUR104 está en mantenimiento, TUR105 fuera de servicio, el conductor `1111111104` está inactivo, "Ruta 3" suspendida y "Ruta 4" sin trazado.
 - Los trazados son de ejemplo y pueden caer fuera de las calles: se rehacen desde el mapa (ECO-18).
 - Los barrios de las rutas de ejemplo salen del listado oficial (`000_geografia.sql`). Hay dos barrios "Alfonso López": se llaman *Alfonso López Pumarejo* (comuna 3) y *Alfonso López Michelsen* (comuna 12).
 - La comuna 8 tiene 7 barrios según el listado oficial; el mapa agrega "Olímpico", pendiente de confirmar.
 - **El administrador no está en el seed**: se crea con `npm run crear-admin`.
+
+`database/seeds/002_puntos_recoleccion_reales.sql` (real, ECO-37): reemplaza los 5 puntos ficticios de `001_datos_prueba.sql` por **42 puntos de recolección reales** distribuidos en **15 barrios** (empezando por los 8 barrios de las rutas de ejemplo con 3 puntos por barrio). Todas las coordenadas fueron consultadas en OpenStreetMap y validadas dentro de [`frontend/public/geo/zona-urbana.geojson`](../frontend/public/geo/zona-urbana.geojson).
 
 ### Fuentes de los puntos de recolección reales (`002_puntos_recoleccion_reales.sql`)
 
