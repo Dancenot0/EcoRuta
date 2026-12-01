@@ -10,6 +10,7 @@ import {
   estadoLicencia,
   estadoOperativo,
   fechaCorta,
+  fechaRegistro,
   nombreCompleto,
   servicioDeHoy,
   useSesionVencida,
@@ -234,7 +235,7 @@ function ConductorPerfil({ id }) {
             ) : (
               <dl className="cond-perfil__resumen">
                 <div><dt>ID Conductor</dt><dd>#{conductor.id}</dd></div>
-                <div><dt>Fecha de registro</dt><dd>{fechaCorta(conductor.creado_en)}</dd></div>
+                <div><dt>Fecha de registro</dt><dd>{fechaRegistro(conductor.creado_en)}</dd></div>
                 <div><dt>Licencia</dt><dd className={`cond-lic cond-lic--${lic.clave}`}>{lic.etiqueta}</dd></div>
               </dl>
             )}

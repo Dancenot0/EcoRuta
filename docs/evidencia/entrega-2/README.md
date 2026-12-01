@@ -78,7 +78,7 @@ Base limpia (carpeta `equipo/`):
 | [#18](https://github.com/EcoRuta-E4/EcoRuta/pull/18) | Directorio y perfil de conductores (ECO-11); reemplaza al [#17](https://github.com/EcoRuta-E4/EcoRuta/pull/17) | Johan Murillo (@johanmurillo067-prog) | `feature/ECO-11-pantallas-conductores` |
 | [#19](https://github.com/EcoRuta-E4/EcoRuta/pull/19) | 42 puntos de recolección con fuente en OpenStreetMap (ECO-37) | Luis Arias (@PapiBufff) | `feature/ECO-37-datos-barrios` |
 | [#21](https://github.com/EcoRuta-E4/EcoRuta/pull/21) | Pruebas de los endpoints contra la base real y registro de pruebas (ECO-13; tarea del Integrante 7, cubierta por el líder) | Victor Vera (@VictorManuelVera) | `feature/ECO-13-pruebas-endpoints` |
-| El PR de este documento | Evidencia de la entrega 2 y correcciones de la entrega 1 (ECO-14, ECO-7) | Victor Vera (@VictorManuelVera) | `docs/ECO-14-evidencia-entrega-2` |
+| [#22](https://github.com/EcoRuta-E4/EcoRuta/pull/22) | Evidencia de la entrega 2 y correcciones de la entrega 1 (ECO-14, ECO-7) | Victor Vera (@VictorManuelVera) | `docs/ECO-14-evidencia-entrega-2` |
 
 El Integrante 7 (calidad y evidencia) no tiene aportes en esta entrega: su tarea (ECO-13) la cubrió el líder.
 
