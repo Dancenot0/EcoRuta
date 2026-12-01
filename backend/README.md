@@ -177,6 +177,55 @@ Filtros opcionales por query (un valor vacío se ignora):
 - **Turnos nocturnos:** un servicio nocturno aparece en la lista del día en que empieza. A las 3:00 a. m. de ese turno cuenta en `vehiculos_en_ruta`, pero no sale en la tabla del día siguiente.
 - Un filtro inválido responde **400** con `{ error: "Datos inválidos", mensaje, detalles }`.
 
+### Conductores (`/api/admin/conductores`) — ECO-9
+
+CRUD en `backend/src/modules/conductores/` sobre la tabla `conductores`
+(`database/migrations/1795219200003_crear-conductores.sql`). Cumple RF-10 a RF-12 y RNF-04.
+Todas las rutas piden `Bearer` + rol `admin` (401 sin token, 403 si no es admin).
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| `GET` | `/api/admin/conductores` | Lista activos **e** inactivos, ordenados por nombre. Filtros opcionales: `estado` (`activo`, `inactivo`, `todos`), `categoria` (`A1`…`C3`), `buscar` (nombre, documento, licencia o teléfono). |
+| `GET` | `/api/admin/conductores/:id` | Detalle de un conductor. 404 si no existe. |
+| `POST` | `/api/admin/conductores` | Registra un conductor. 201 con `{ mensaje, datos }`. |
+| `PUT` / `PATCH` | `/api/admin/conductores/:id` | Edita solo los campos enviados (al menos uno). |
+| `PATCH` | `/api/admin/conductores/:id/estado` | `{ "estado": "activo" \| "inactivo" }`: activa o desactiva. |
+| `DELETE` | `/api/admin/conductores/:id` | Desactiva (`estado = 'inactivo'`). **No borra** el registro. |
+
+Cuerpo de `POST` (en `PUT`/`PATCH` todos son opcionales):
+
+```json
+{
+  "nombres": "María",
+  "apellidos": "Riascos Hurtado",
+  "documento": "1111111199",
+  "telefono": "3001234567",
+  "numero_licencia": "LIC0099",
+  "categoria_licencia": "C3",
+  "vencimiento_licencia": "2029-03-15",
+  "estado": "activo"
+}
+```
+
+- **Obligatorios:** `nombres`, `apellidos`, `documento`, `numero_licencia`, `categoria_licencia` y
+  `vencimiento_licencia`. `telefono` es opcional y `estado` vale `activo` por defecto.
+- **Documento y licencia únicos (RF-11):** antes de validar, el documento queda solo con dígitos
+  (`1.111.111.101` → `1111111101`) y la licencia en mayúsculas, solo con letras y números
+  (`lic-0099` → `LIC0099`). Antes de guardar se revisa si otro conductor ya tiene ese documento o
+  esa licencia, comparando sin puntos ni guiones (así también detecta datos antiguos, como
+  `LIC-0001` del seed). Si se repite responde **409**:
+  `{ "error": "Documento duplicado", "mensaje": "Ya existe un conductor registrado con el documento 1111111101. El documento no puede repetirse.", "campo": "documento" }`.
+  `campo` es `documento` o `numero_licencia`, para que la pantalla muestre el error junto al
+  campo. La restricción `UNIQUE` de la base sigue siendo la última garantía: si dos personas
+  guardan al mismo tiempo, el error `23505` también responde 409.
+- **Licencia (RF-12):** `categoria_licencia` es una de `A1, A2, B1, B2, B3, C1, C2, C3`.
+  `vencimiento_licencia` es una fecha real `AAAA-MM-DD` entre 2000 y 2100 (por ejemplo,
+  `2027-02-30` se rechaza). Se devuelve siempre como texto `AAAA-MM-DD`, sin hora, para que la zona
+  horaria no la corra un día.
+- **Teléfono:** se quitan espacios, guiones y paréntesis; quedan de 7 a 15 dígitos (puede empezar con `+`).
+- **Errores de validación:** **400** con `{ error: "Datos inválidos", mensaje, detalles: [{ campo, mensaje }] }`.
+- Colección de Thunder Client: `thunder-collection_ecoruta_conductores.json`.
+
 ---
 
 ## 4. Pruebas
