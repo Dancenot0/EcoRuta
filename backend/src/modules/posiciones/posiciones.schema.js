@@ -58,6 +58,9 @@ const velocidadOpcionalSchema = z.preprocess(
     .optional()
 );
 
+// Tolerancia para relojes de dispositivos un poco adelantados (5 minutos).
+export const MARGEN_RELOJ_MS = 5 * 60 * 1000;
+
 const PATRON_FECHA_HORA_ISO =
   /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,6})?)?(?:Z|([+-])(\d{2}):(\d{2}))?$/i;
 
@@ -109,6 +112,11 @@ const fechaHoraOpcionalSchema = z.preprocess(
     .refine(
       esFechaHoraValida,
       'La hora (registrado_en o hora) debe tener formato ISO 8601 válido, por ejemplo 2026-12-02T09:30:00-05:00.'
+    )
+    // Un GPS no puede reportar el futuro: se da un margen por relojes desfasados.
+    .refine(
+      (texto) => !esFechaHoraValida(texto) || Date.parse(texto) <= Date.now() + MARGEN_RELOJ_MS,
+      'La hora (registrado_en o hora) no puede estar en el futuro. Revisa el reloj y la zona horaria del dispositivo.'
     )
     .optional()
 );
