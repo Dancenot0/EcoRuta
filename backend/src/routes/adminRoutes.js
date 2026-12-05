@@ -6,6 +6,8 @@ import { validarConsulta } from '../middlewares/validar.js';
 import { obtenerResumen, listarServiciosHoy } from '../controllers/dashboardController.js';
 import { serviciosHoySchema } from '../schemas/dashboardSchemas.js';
 import vehiculosRoutes from '../modules/vehiculos/vehiculos.routes.js';
+import barriosRoutes from '../modules/barrios/barrios.routes.js';
+import rutasRoutes from '../modules/rutas/rutas.routes.js';
 
 const router = Router();
 
@@ -35,5 +37,9 @@ router.get('/servicios-hoy', validarConsulta(serviciosHoySchema), listarServicio
 
 // Gestión de vehículos con placa única y estados (RF-07 a RF-09)
 router.use('/vehiculos', vehiculosRoutes);
+
+// Barrios o sectores (RF-13) y rutas con su trazado (RF-14 a RF-16)
+router.use('/barrios', barriosRoutes);
+router.use('/rutas', rutasRoutes);
 
 export default router;
