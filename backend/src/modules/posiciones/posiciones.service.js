@@ -66,6 +66,9 @@ export const registrarPosicion = async ({
       [vehiculo_id, programacion_id, latitud, longitud, velocidad_kmh, registrado_en]
     );
 
+    // Solo se reemplaza la última posición si la nueva es igual o más reciente.
+    // Un GPS que reenvía posiciones atrasadas (por ejemplo, tras perder señal) no debe
+    // devolver el camión a un punto viejo en el mapa; esas posiciones quedan solo en el historial.
     const { rows: ultimaRows } = await cliente.query(
       `INSERT INTO ultima_posicion (vehiculo_id, programacion_id, latitud, longitud, registrado_en)
        VALUES ($1, $2, $3, $4, $5)
@@ -74,16 +77,30 @@ export const registrarPosicion = async ({
              latitud         = EXCLUDED.latitud,
              longitud        = EXCLUDED.longitud,
              registrado_en   = EXCLUDED.registrado_en
+         WHERE ultima_posicion.registrado_en <= EXCLUDED.registrado_en
        RETURNING vehiculo_id, programacion_id, latitud, longitud, registrado_en`,
       [vehiculo_id, programacion_id, latitud, longitud, registrado_en]
     );
+
+    // Si la posición era atrasada, RETURNING no devuelve filas: se informa la última vigente.
+    let ultima = ultimaRows[0];
+    const ultimaActualizada = Boolean(ultima);
+    if (!ultimaActualizada) {
+      const { rows } = await cliente.query(
+        `SELECT vehiculo_id, programacion_id, latitud, longitud, registrado_en
+           FROM ultima_posicion WHERE vehiculo_id = $1`,
+        [vehiculo_id]
+      );
+      ultima = rows[0];
+    }
 
     await cliente.query('COMMIT');
 
     return {
       datos: {
         ...formatearPosicion(historialRows[0]),
-        ultima_posicion: formatearPosicion(ultimaRows[0]),
+        ultima_posicion: formatearPosicion(ultima),
+        ultima_posicion_actualizada: ultimaActualizada,
       },
     };
   } catch (error) {

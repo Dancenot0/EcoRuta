@@ -54,7 +54,9 @@ export const registrar = async (req, res, next) => {
     }
 
     return res.status(201).json({
-      mensaje: 'Posición registrada correctamente.',
+      mensaje: resultado.datos.ultima_posicion_actualizada
+        ? 'Posición registrada correctamente.'
+        : 'Posición registrada en el historial. Es anterior a la última conocida, así que la posición actual del camión no cambió.',
       datos: resultado.datos,
     });
   } catch (error) {
