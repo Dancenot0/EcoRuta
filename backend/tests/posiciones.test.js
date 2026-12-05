@@ -17,6 +17,10 @@ vi.mock('../src/config/db.js', () => ({
 import app from '../src/app.js';
 import pool, { query } from '../src/config/db.js';
 
+// Clave del dispositivo (simulador o GPS) que exige POST /api/posiciones.
+const TOKEN_DISPOSITIVO = 'clave-dispositivo-de-prueba';
+process.env.POSICIONES_TOKEN = TOKEN_DISPOSITIVO;
+
 const POSICION_BASE = {
   vehiculo_id: 1,
   latitud: 3.8801,
@@ -87,7 +91,7 @@ describe('POST /api/posiciones (RF-28)', () => {
   it('registra en posiciones y actualiza ultima_posicion dentro de una transacción', async () => {
     configurarTransaccionExitosa();
 
-    const res = await request(app).post('/api/posiciones').send(POSICION_BASE);
+    const res = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send(POSICION_BASE);
 
     expect(res.status).toBe(201);
     expect(res.body.mensaje).toMatch(/registrada correctamente/i);
@@ -106,6 +110,7 @@ describe('POST /api/posiciones (RF-28)', () => {
         longitud: -77.0312,
         registrado_en: '2026-12-02T14:30:00.000Z',
       },
+      ultima_posicion_actualizada: true,
     });
 
     expect(query).toHaveBeenCalledWith('SELECT id FROM vehiculos WHERE id = $1', [1]);
@@ -131,7 +136,7 @@ describe('POST /api/posiciones (RF-28)', () => {
       registrado_en: '2026-12-02T15:00:00.000Z',
     });
 
-    const res = await request(app).post('/api/posiciones').send({
+    const res = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send({
       vehiculo_id: 1,
       latitud: 3.8801,
       longitud: -77.0312,
@@ -156,7 +161,7 @@ describe('POST /api/posiciones (RF-28)', () => {
       registrado_en: '2026-12-02T14:30:00.000Z',
     });
 
-    const res = await request(app).post('/api/posiciones').send({
+    const res = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send({
       vehiculo: '2',
       latitud: '3.875618',
       longitud: '-77.063032',
@@ -172,7 +177,7 @@ describe('POST /api/posiciones (RF-28)', () => {
 
   it('acepta los límites válidos de coordenadas (-90..90 y -180..180)', async () => {
     configurarTransaccionExitosa({ latitud: '-90.000000', longitud: '180.000000', velocidad_kmh: null });
-    const resMin = await request(app).post('/api/posiciones').send({
+    const resMin = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send({
       vehiculo_id: 1,
       latitud: -90,
       longitud: 180,
@@ -180,7 +185,7 @@ describe('POST /api/posiciones (RF-28)', () => {
     expect(resMin.status).toBe(201);
 
     configurarTransaccionExitosa({ latitud: '90.000000', longitud: '-180.000000', velocidad_kmh: null });
-    const resMax = await request(app).post('/api/posiciones').send({
+    const resMax = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send({
       vehiculo_id: 1,
       latitud: 90,
       longitud: -180,
@@ -191,7 +196,7 @@ describe('POST /api/posiciones (RF-28)', () => {
   it('acepta programacion_id opcional cuando existe en la base', async () => {
     configurarTransaccionExitosa({ programacion_id: 3 });
 
-    const res = await request(app).post('/api/posiciones').send({
+    const res = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send({
       ...POSICION_BASE,
       programacion_id: 3,
     });
@@ -226,7 +231,7 @@ describe('Validaciones Zod (400) en POST /api/posiciones', () => {
     ['hora con fecha calendario imposible', { vehiculo_id: 1, latitud: 3.88, longitud: -77.03, registrado_en: '2026-02-30T10:00:00Z' }],
     ['hora fuera de rango horario', { vehiculo_id: 1, latitud: 3.88, longitud: -77.03, hora: '2026-12-02T25:00:00Z' }],
   ])('responde 400 sin consultar la base cuando %s', async (_caso, payload) => {
-    const res = await request(app).post('/api/posiciones').send(payload);
+    const res = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send(payload);
 
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('Datos inválidos');
@@ -240,7 +245,7 @@ describe('Vehículo existente y manejo de errores en POST /api/posiciones', () =
   it('responde 404 si el vehículo no existe y no abre transacción', async () => {
     query.mockResolvedValueOnce({ rows: [] });
 
-    const res = await request(app).post('/api/posiciones').send({
+    const res = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send({
       ...POSICION_BASE,
       vehiculo_id: 9999,
     });
@@ -255,7 +260,7 @@ describe('Vehículo existente y manejo de errores en POST /api/posiciones', () =
     query.mockResolvedValueOnce({ rows: [{ id: 1 }] });
     query.mockResolvedValueOnce({ rows: [] });
 
-    const res = await request(app).post('/api/posiciones').send({
+    const res = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send({
       ...POSICION_BASE,
       programacion_id: 777,
     });
@@ -277,7 +282,7 @@ describe('Vehículo existente y manejo de errores en POST /api/posiciones', () =
       return { rows: [] };
     });
 
-    const res = await request(app).post('/api/posiciones').send(POSICION_BASE);
+    const res = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send(POSICION_BASE);
 
     expect(res.status).toBe(400);
     expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
@@ -289,10 +294,81 @@ describe('Vehículo existente y manejo de errores en POST /api/posiciones', () =
     err.code = '42P01';
     query.mockRejectedValueOnce(err);
 
-    const res = await request(app).post('/api/posiciones').send(POSICION_BASE);
+    const res = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send(POSICION_BASE);
 
     expect(res.status).toBe(503);
     expect(res.body.error).toBe('Base de datos desactualizada');
     expect(res.body.mensaje).toMatch(/migrate up/i);
+  });
+});
+
+describe('Clave del dispositivo en POST /api/posiciones', () => {
+  it('sin el encabezado X-Dispositivo-Token responde 401 y no toca la base', async () => {
+    const res = await request(app).post('/api/posiciones').send(POSICION_BASE);
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('Dispositivo no autorizado');
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('con una clave equivocada responde 401', async () => {
+    const res = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', 'otra-clave').send(POSICION_BASE);
+    expect(res.status).toBe(401);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('si el servidor no tiene POSICIONES_TOKEN responde 503 en vez de quedar abierto', async () => {
+    delete process.env.POSICIONES_TOKEN;
+    try {
+      const res = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send(POSICION_BASE);
+      expect(res.status).toBe(503);
+      expect(res.body.mensaje).toMatch(/POSICIONES_TOKEN/);
+    } finally {
+      process.env.POSICIONES_TOKEN = TOKEN_DISPOSITIVO;
+    }
+  });
+});
+
+describe('Hora de la posición', () => {
+  it('rechaza una hora en el futuro', async () => {
+    const futuro = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const res = await request(app)
+      .post('/api/posiciones')
+      .set('X-Dispositivo-Token', TOKEN_DISPOSITIVO)
+      .send({ ...POSICION_BASE, registrado_en: futuro });
+    expect(res.status).toBe(400);
+    expect(res.body.mensaje).toMatch(/futuro/);
+  });
+
+  it('acepta un reloj adelantado menos de 5 minutos', async () => {
+    const casiAhora = new Date(Date.now() + 60 * 1000).toISOString();
+    configurarTransaccionExitosa({ registrado_en: casiAhora });
+    pool.connect.mockResolvedValueOnce(mockClient);
+    const res = await request(app)
+      .post('/api/posiciones')
+      .set('X-Dispositivo-Token', TOKEN_DISPOSITIVO)
+      .send({ ...POSICION_BASE, registrado_en: casiAhora });
+    expect(res.status).toBe(201);
+  });
+
+  it('una posición atrasada queda en el historial sin mover la última posición', async () => {
+    query.mockResolvedValueOnce({ rows: [{ id: 1 }] });
+    const vigente = { vehiculo_id: 1, programacion_id: null, latitud: '3.881000', longitud: '-77.030000', registrado_en: '2026-12-02T15:00:00.000Z' };
+    mockClient.query.mockImplementation(async (sql) => {
+      if (sql === 'BEGIN' || sql === 'COMMIT') return { rows: [] };
+      if (sql.includes('INSERT INTO posiciones')) {
+        return { rows: [{ id: '11', vehiculo_id: 1, programacion_id: null, latitud: '3.880100', longitud: '-77.031200', velocidad_kmh: null, registrado_en: '2026-12-02T14:30:00.000Z' }] };
+      }
+      if (sql.includes('INSERT INTO ultima_posicion')) return { rows: [] }; // el WHERE no dejó actualizar
+      if (sql.includes('FROM ultima_posicion')) return { rows: [vigente] };
+      return { rows: [] };
+    });
+    pool.connect.mockResolvedValueOnce(mockClient);
+
+    const res = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send(POSICION_BASE);
+
+    expect(res.status).toBe(201);
+    expect(res.body.mensaje).toMatch(/anterior a la última/);
+    expect(res.body.datos.ultima_posicion_actualizada).toBe(false);
+    expect(res.body.datos.ultima_posicion).toMatchObject({ latitud: 3.881, registrado_en: vigente.registrado_en });
   });
 });

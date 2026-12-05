@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 
+// Clave del dispositivo (simulador o GPS) que exige POST /api/posiciones.
+const TOKEN_DISPOSITIVO = 'clave-dispositivo-de-prueba';
+process.env.POSICIONES_TOKEN = TOKEN_DISPOSITIVO;
+
 // Pruebas de POST /api/posiciones contra PostgreSQL real (RF-28, ECO-20).
 // Solo corren cuando TEST_DATABASE_URL está definida; sin ella se omiten limpiamente.
 const cadena = process.env.TEST_DATABASE_URL;
@@ -51,7 +55,7 @@ describe.skipIf(!cadena)('Posiciones GPS contra PostgreSQL real (ECO-20)', () =>
   });
 
   it('guarda historial en posiciones y mantiene una sola fila en ultima_posicion (ON CONFLICT)', async () => {
-    const primera = await request(app).post('/api/posiciones').send({
+    const primera = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send({
       vehiculo_id: vehiculoId,
       latitud: 3.8801,
       longitud: -77.0312,
@@ -60,7 +64,7 @@ describe.skipIf(!cadena)('Posiciones GPS contra PostgreSQL real (ECO-20)', () =>
     });
     expect(primera.status).toBe(201);
 
-    const segunda = await request(app).post('/api/posiciones').send({
+    const segunda = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send({
       vehiculo_id: vehiculoId,
       latitud: 3.88125,
       longitud: -77.0298,
@@ -84,8 +88,30 @@ describe.skipIf(!cadena)('Posiciones GPS contra PostgreSQL real (ECO-20)', () =>
     expect(Number(ult.rows[0].longitud)).toBeCloseTo(-77.0298, 5);
   });
 
+  it('una posición atrasada no reemplaza la última, pero sí queda en el historial', async () => {
+    const atrasada = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send({
+      vehiculo_id: vehiculoId,
+      latitud: 3.8700,
+      longitud: -77.0400,
+      registrado_en: '2026-12-02T12:59:00Z',
+    });
+    expect(atrasada.status).toBe(201);
+    expect(atrasada.body.datos.ultima_posicion_actualizada).toBe(false);
+
+    const hist = await pool.query('SELECT COUNT(*)::int AS total FROM posiciones WHERE vehiculo_id = $1', [vehiculoId]);
+    expect(hist.rows[0].total).toBe(3);
+
+    const ult = await pool.query('SELECT latitud FROM ultima_posicion WHERE vehiculo_id = $1', [vehiculoId]);
+    expect(Number(ult.rows[0].latitud)).toBeCloseTo(3.88125, 5);
+  });
+
+  it('sin la clave del dispositivo responde 401', async () => {
+    const res = await request(app).post('/api/posiciones').send({ vehiculo_id: vehiculoId, latitud: 3.88, longitud: -77.03 });
+    expect(res.status).toBe(401);
+  });
+
   it('responde 404 para un vehículo inexistente', async () => {
-    const res = await request(app).post('/api/posiciones').send({
+    const res = await request(app).post('/api/posiciones').set('X-Dispositivo-Token', TOKEN_DISPOSITIVO).send({
       vehiculo_id: 99999999,
       latitud: 3.88,
       longitud: -77.03,

@@ -20,6 +20,10 @@
         {
           "name": "Content-Type",
           "value": "application/json"
+        },
+        {
+          "name": "X-Dispositivo-Token",
+          "value": "{{posiciones_token}}"
         }
       ],
       "body": {
@@ -42,6 +46,10 @@
         {
           "name": "Content-Type",
           "value": "application/json"
+        },
+        {
+          "name": "X-Dispositivo-Token",
+          "value": "{{posiciones_token}}"
         }
       ],
       "body": {
@@ -64,6 +72,10 @@
         {
           "name": "Content-Type",
           "value": "application/json"
+        },
+        {
+          "name": "X-Dispositivo-Token",
+          "value": "{{posiciones_token}}"
         }
       ],
       "body": {
@@ -86,6 +98,10 @@
         {
           "name": "Content-Type",
           "value": "application/json"
+        },
+        {
+          "name": "X-Dispositivo-Token",
+          "value": "{{posiciones_token}}"
         }
       ],
       "body": {
@@ -108,6 +124,10 @@
         {
           "name": "Content-Type",
           "value": "application/json"
+        },
+        {
+          "name": "X-Dispositivo-Token",
+          "value": "{{posiciones_token}}"
         }
       ],
       "body": {
