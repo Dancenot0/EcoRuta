@@ -8,6 +8,7 @@ import { serviciosHoySchema } from '../schemas/dashboardSchemas.js';
 import vehiculosRoutes from '../modules/vehiculos/vehiculos.routes.js';
 import barriosRoutes from '../modules/barrios/barrios.routes.js';
 import rutasRoutes from '../modules/rutas/rutas.routes.js';
+import puntosRoutes from '../modules/puntos/puntos.routes.js';
 
 const router = Router();
 
@@ -39,6 +40,8 @@ router.get('/servicios-hoy', validarConsulta(serviciosHoySchema), listarServicio
 router.use('/vehiculos', vehiculosRoutes);
 
 // Barrios o sectores (RF-13) y rutas con su trazado (RF-14 a RF-16)
+// Puntos de recolección de cada barrio (RF-17, ECO-19)
+router.use('/barrios/:id/puntos', puntosRoutes);
 router.use('/barrios', barriosRoutes);
 router.use('/rutas', rutasRoutes);
 
