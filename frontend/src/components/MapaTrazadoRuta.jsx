@@ -1,218 +1,80 @@
 import { useEffect, useState } from 'react';
-import {
-  MapContainer,
-  TileLayer,
-  Polyline,
-  CircleMarker,
-  Popup,
-  useMapEvents,
-} from 'react-leaflet';
-import L from 'leaflet';
+import { CircleMarker, GeoJSON, MapContainer, Polyline, Popup, TileLayer, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import { guardarTrazadoRuta, obtenerRutaPorId } from '../api/rutas';
 
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
+/** Centro de Buenaventura y límites del mapa: los mismos del backend (LIMITES_BUENAVENTURA). */
+const CENTRO = [3.8801, -77.0312];
+const ZOOM_INICIAL = 14;
+const LIMITES = [
+  [3.0, -77.7],
+  [4.3, -76.4],
+];
 
-const BUENAVENTURA_CENTER = [3.8801, -77.0312];
-const DEFAULT_ZOOM = 14;
+const ESTILO_PERIMETRO = { color: '#0b6a4a', weight: 2, dashArray: '6 6', fillColor: '#0b8450', fillOpacity: 0.04 };
 
-function normalizarTrazado(payload) {
-  const raw =
-    payload?.trazado ??
-    payload?.data?.trazado ??
-    payload?.ruta?.trazado ??
-    payload?.coordenadas ??
-    payload?.puntos ??
-    [];
-
-  if (!Array.isArray(raw)) return [];
-
-  return raw
-    .map((pt) => {
-      if (Array.isArray(pt) && pt.length >= 2) {
-        const lat = Number(pt[0]);
-        const lng = Number(pt[1]);
-        return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null;
-      }
-      if (pt && typeof pt === 'object') {
-        const lat = Number(pt.lat ?? pt.latitude);
-        const lng = Number(pt.lng ?? pt.lon ?? pt.longitude);
-        return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null;
-      }
-      return null;
-    })
-    .filter(Boolean);
-}
-
-function SelectorPuntosMapa({ disabled, onAgregarPunto }) {
+function CapturaClics({ deshabilitado, onPunto }) {
   useMapEvents({
     click(e) {
-      if (disabled) return;
-      onAgregarPunto([
-        Number(e.latlng.lat.toFixed(6)),
-        Number(e.latlng.lng.toFixed(6)),
-      ]);
+      if (!deshabilitado) onPunto([Number(e.latlng.lat.toFixed(6)), Number(e.latlng.lng.toFixed(6))]);
     },
   });
   return null;
 }
 
-export default function MapaTrazadoRuta({
-  rutaId,
-  trazadoInicial = [],
-  onTrazadoGuardado,
-}) {
-  const [puntos, setPuntos] = useState(() => normalizarTrazado(trazadoInicial));
-  const [cargando, setCargando] = useState(false);
-  const [guardando, setGuardando] = useState(false);
-  const [mensaje, setMensaje] = useState('');
-  const [error, setError] = useState('');
+/**
+ * Mapa para dibujar el trazado de una ruta (ECO-18 / RF-15).
+ * Componente controlado: la página guarda los puntos y decide cuándo enviarlos al backend.
+ */
+export default function MapaTrazadoRuta({ puntos, onCambiar, deshabilitado = false }) {
+  const [perimetro, setPerimetro] = useState(null);
 
+  // Perímetro urbano (public/geo) como referencia visual; si no carga, el mapa funciona igual.
   useEffect(() => {
     let activo = true;
-
-    async function cargarTrazado() {
-      if (!rutaId) {
-        setPuntos(normalizarTrazado(trazadoInicial));
-        return;
-      }
-      setCargando(true);
-      setError('');
-      try {
-        const data = await obtenerRutaPorId(rutaId);
-        if (!activo) return;
-        const reconstruido = normalizarTrazado(data);
-        setPuntos(reconstruido);
-      } catch (err) {
-        if (!activo) return;
-        const fallback = normalizarTrazado(trazadoInicial);
-        setPuntos(fallback);
-        setError(err.message || 'Error al reconstruir el trazado');
-      } finally {
-        if (activo) setCargando(false);
-      }
-    }
-
-    cargarTrazado();
+    fetch('/geo/zona-urbana.geojson')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((geo) => activo && setPerimetro(geo))
+      .catch(() => {});
     return () => {
       activo = false;
     };
-  }, [rutaId]);
-
-  const handleAgregarPunto = (coords) => {
-    setMensaje('');
-    setError('');
-    setPuntos((prev) => [...prev, coords]);
-  };
-
-  const handleDeshacerUltimo = () => {
-    setMensaje('');
-    setError('');
-    setPuntos((prev) => prev.slice(0, -1));
-  };
-
-  const handleLimpiar = () => {
-    setMensaje('');
-    setError('');
-    setPuntos([]);
-  };
-
-  const handleGuardar = async () => {
-    if (!rutaId) {
-      setError('Falta el ID de la ruta para guardar en el backend.');
-      return;
-    }
-    if (puntos.length < 2) {
-      setError('Selecciona al menos 2 puntos para formar el trazado.');
-      return;
-    }
-
-    setGuardando(true);
-    setError('');
-    setMensaje('');
-    try {
-      const respuesta = await guardarTrazadoRuta(rutaId, puntos);
-      const actualizado = normalizarTrazado(respuesta);
-      const finalCoords = actualizado.length > 0 ? actualizado : puntos;
-      setPuntos(finalCoords);
-      setMensaje('Trazado guardado correctamente.');
-      if (onTrazadoGuardado) {
-        onTrazadoGuardado(finalCoords);
-      }
-    } catch (err) {
-      setError(err.message || 'No se pudo guardar el trazado.');
-    } finally {
-      setGuardando(false);
-    }
-  };
+  }, []);
 
   return (
-    <div className="trazado-ruta-wrapper">
-      <div className="trazado-ruta-controles">
-        <button
-          type="button"
-          onClick={handleDeshacerUltimo}
-          disabled={puntos.length === 0 || guardando || cargando}
-        >
-          Deshacer último punto
-        </button>
-        <button
-          type="button"
-          onClick={handleLimpiar}
-          disabled={puntos.length === 0 || guardando || cargando}
-        >
-          Limpiar todo
-        </button>
-        <button
-          type="button"
-          onClick={handleGuardar}
-          disabled={puntos.length < 2 || guardando || cargando}
-        >
-          {guardando ? 'Guardando...' : 'Guardar trazado'}
-        </button>
-        <span>Puntos: {puntos.length}</span>
-      </div>
-
-      {cargando && <p>Reconstruyendo trazado de la ruta...</p>}
-      {error && <p role="alert">{error}</p>}
-      {mensaje && <p>{mensaje}</p>}
-
-      <div style={{ height: '420px', width: '100%' }}>
-        <MapContainer
-          center={BUENAVENTURA_CENTER}
-          zoom={DEFAULT_ZOOM}
-          style={{ height: '100%', width: '100%' }}
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <SelectorPuntosMapa
-            disabled={guardando || cargando}
-            onAgregarPunto={handleAgregarPunto}
-          />
-          {puntos.length >= 2 && <Polyline positions={puntos} />}
-          {puntos.map((coord, idx) => (
-            <CircleMarker
-              key={`${coord[0]}-${coord[1]}-${idx}`}
-              center={coord}
-              radius={6}
-            >
-              <Popup>
-                Punto {idx + 1}: [{coord[0]}, {coord[1]}]
-              </Popup>
-            </CircleMarker>
-          ))}
-        </MapContainer>
-      </div>
+    <div className="mapa-trazado">
+      <MapContainer
+        center={CENTRO}
+        zoom={ZOOM_INICIAL}
+        minZoom={11}
+        maxBounds={LIMITES}
+        maxBoundsViscosity={1}
+        style={{ height: '100%', width: '100%' }}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+        {perimetro && <GeoJSON data={perimetro} style={ESTILO_PERIMETRO} interactive={false} />}
+        <CapturaClics deshabilitado={deshabilitado} onPunto={(p) => onCambiar([...puntos, p])} />
+        {puntos.length >= 2 && <Polyline positions={puntos} pathOptions={{ color: '#0b6a4a', weight: 5 }} />}
+        {puntos.map((p, i) => (
+          <CircleMarker
+            key={`${i}-${p[0]}-${p[1]}`}
+            center={p}
+            radius={i === 0 || i === puntos.length - 1 ? 8 : 5}
+            pathOptions={{
+              color: '#ffffff',
+              weight: 2,
+              fillColor: i === 0 ? '#1e9f67' : i === puntos.length - 1 ? '#c0392b' : '#0b3b3c',
+              fillOpacity: 1,
+            }}
+          >
+            <Popup>
+              {i === 0 ? 'Inicio' : i === puntos.length - 1 ? 'Fin' : `Punto ${i + 1}`}: {p[0]}, {p[1]}
+            </Popup>
+          </CircleMarker>
+        ))}
+      </MapContainer>
     </div>
   );
 }

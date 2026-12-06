@@ -1,36 +1,39 @@
-const API_BASE = import.meta.env.VITE_API_URL || '';
+import { apiFetch } from './client.js';
 
-function getAuthHeaders() {
-  const token =
-    localStorage.getItem('token') ||
-    sessionStorage.getItem('token') ||
-    '';
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
+/**
+ * Rutas de recolección (ECO-16 / ECO-18).
+ * Usa apiFetch: toma el token de la sesión (ecoruta_token) y lanza ApiError / NetworkError.
+ * El backend responde { datos } y, al guardar, { mensaje, datos }.
+ */
+
+/** Lista de rutas: [{ id, nombre, tipo_servicio, estado, tiene_trazado, total_puntos, barrios }] */
+export async function listarRutas() {
+  const { datos } = await apiFetch('/api/admin/rutas');
+  return datos ?? [];
 }
 
-export async function obtenerRutaPorId(rutaId) {
-  const res = await fetch(`${API_BASE}/api/rutas/${rutaId}`, {
-    headers: getAuthHeaders(),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.message || data.error || 'No se pudo cargar la ruta');
-  }
-  return data;
+/** Una ruta con su trazado: { ..., trazado: [[lat, lng], ...] } */
+export async function obtenerRuta(id) {
+  const { datos } = await apiFetch(`/api/admin/rutas/${id}`);
+  return datos;
 }
 
-export async function guardarTrazadoRuta(rutaId, coordenadas) {
-  const res = await fetch(`${API_BASE}/api/rutas/${rutaId}/trazado`, {
+/** Guarda el trazado dibujado. puntos: [[lat, lng], ...] (mínimo 2). */
+export async function guardarTrazado(id, puntos) {
+  return apiFetch(`/api/admin/rutas/${id}/trazado`, {
     method: 'PUT',
-    headers: getAuthHeaders(),
-    body: JSON.stringify({ trazado: coordenadas }),
+    body: { trazado: puntos },
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.message || data.error || 'No se pudo guardar el trazado');
-  }
-  return data;
+}
+
+/** Convierte lo que llegue ([[lat,lng]] o [{lat,lng}]) a [[lat,lng]] con números válidos. */
+export function normalizarTrazado(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((pt) => {
+      const lat = Number(Array.isArray(pt) ? pt[0] : pt?.lat);
+      const lng = Number(Array.isArray(pt) ? pt[1] : pt?.lng);
+      return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null;
+    })
+    .filter(Boolean);
 }
