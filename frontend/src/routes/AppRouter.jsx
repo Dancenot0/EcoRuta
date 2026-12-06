@@ -6,7 +6,12 @@ import { SECCIONES } from '../components/nav.js';
 import HomePage from '../pages/publico/HomePage';
 import LoginPage from '../pages/publico/LoginPage';
 import DashboardPage from '../pages/admin/DashboardPage';
+import BarriosYRutasPage from '../pages/admin/barrios/BarriosYRutasPage';
+import BarrioFormPage from '../pages/admin/barrios/BarrioFormPage';
 import MapaRutasPage from '../pages/admin/rutas/MapaRutasPage';
+import RutasPage from '../pages/admin/rutas/RutasPage';
+import RutaFormPage from '../pages/admin/rutas/RutaFormPage';
+import DetalleRutaPage from '../pages/admin/rutas/DetalleRutaPage';
 import VehiculosPage from '../pages/admin/vehiculos/VehiculosPage';
 import RegistrarVehiculoPage from '../pages/admin/vehiculos/RegistrarVehiculoPage';
 import DetalleVehiculoPage from '../pages/admin/vehiculos/DetalleVehiculoPage';
@@ -15,7 +20,7 @@ import ConductoresPage from '../pages/admin/conductores/ConductoresPage';
 import ConductorPerfilPage from '../pages/admin/conductores/ConductorPerfilPage';
 
 // Secciones del menú que ya tienen su propia pantalla; las demás muestran SeccionPage.
-const CON_PANTALLA = ['/dashboard', '/mapa-rutas', '/vehiculos', '/conductores'];
+const CON_PANTALLA = ['/dashboard', '/barrios', '/rutas', '/mapa-rutas', '/vehiculos', '/conductores'];
 
 export default function AppRouter() {
   return (
@@ -29,8 +34,14 @@ export default function AppRouter() {
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/barrios" element={<BarriosYRutasPage />} />
+              <Route path="/barrios/nuevo" element={<BarrioFormPage />} />
+              <Route path="/barrios/:id/editar" element={<BarrioFormPage />} />
+              <Route path="/rutas" element={<RutasPage />} />
+              <Route path="/rutas/nueva" element={<RutaFormPage />} />
+              <Route path="/rutas/:id" element={<DetalleRutaPage />} />
+              <Route path="/rutas/:id/editar" element={<RutaFormPage />} />
               <Route path="/mapa-rutas" element={<MapaRutasPage />} />
-              <Route path="/rutas" element={<Navigate to="/mapa-rutas" replace />} />
               <Route path="/vehiculos" element={<VehiculosPage />} />
               <Route path="/vehiculos/nuevo" element={<RegistrarVehiculoPage />} />
               <Route path="/vehiculos/:id" element={<DetalleVehiculoPage />} />
