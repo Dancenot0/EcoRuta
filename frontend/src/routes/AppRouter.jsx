@@ -9,6 +9,7 @@ import DashboardPage from '../pages/admin/DashboardPage';
 import BarriosYRutasPage from '../pages/admin/barrios/BarriosYRutasPage';
 import BarrioFormPage from '../pages/admin/barrios/BarrioFormPage';
 import MapaRutasPage from '../pages/admin/rutas/MapaRutasPage';
+import PuntosRecoleccionPage from '../pages/admin/puntos/PuntosRecoleccionPage';
 import RutasPage from '../pages/admin/rutas/RutasPage';
 import RutaFormPage from '../pages/admin/rutas/RutaFormPage';
 import DetalleRutaPage from '../pages/admin/rutas/DetalleRutaPage';
@@ -20,7 +21,7 @@ import ConductoresPage from '../pages/admin/conductores/ConductoresPage';
 import ConductorPerfilPage from '../pages/admin/conductores/ConductorPerfilPage';
 
 // Secciones del menú que ya tienen su propia pantalla; las demás muestran SeccionPage.
-const CON_PANTALLA = ['/dashboard', '/barrios', '/rutas', '/mapa-rutas', '/vehiculos', '/conductores'];
+const CON_PANTALLA = ['/dashboard', '/barrios', '/rutas', '/mapa-rutas', '/puntos-recoleccion', '/vehiculos', '/conductores'];
 
 export default function AppRouter() {
   return (
@@ -42,6 +43,7 @@ export default function AppRouter() {
               <Route path="/rutas/:id" element={<DetalleRutaPage />} />
               <Route path="/rutas/:id/editar" element={<RutaFormPage />} />
               <Route path="/mapa-rutas" element={<MapaRutasPage />} />
+              <Route path="/puntos-recoleccion" element={<PuntosRecoleccionPage />} />
               <Route path="/vehiculos" element={<VehiculosPage />} />
               <Route path="/vehiculos/nuevo" element={<RegistrarVehiculoPage />} />
               <Route path="/vehiculos/:id" element={<DetalleVehiculoPage />} />
