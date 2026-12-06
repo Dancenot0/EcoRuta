@@ -182,12 +182,23 @@
   min-height: 430px;
 }
 
+/* Solo en Barrios y Rutas: mueve los controles + / - de Leaflet a la esquina superior derecha */
+.byr-mapa-marco .leaflet-top.leaflet-left {
+  left: auto;
+  right: 12px;
+  top: 12px;
+}
+
+.byr-mapa-marco .leaflet-top.leaflet-left .leaflet-control {
+  margin: 0;
+}
+
 .byr-mapa-overlay {
   position: absolute;
   top: 14px;
   left: 14px;
   z-index: 600;
-  max-width: calc(100% - 28px);
+  max-width: calc(100% - 76px);
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(6px);
   border: 1px solid #e2e9eb;
