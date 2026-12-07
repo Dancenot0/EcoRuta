@@ -1,9 +1,9 @@
 # ECO-38 · Evidencia de la entrega 3
 
-Verificación del 6 de diciembre de 2026 (hora de Colombia). Las capturas de respaldo del equipo se conservan fuera de GitHub. Los resultados de las consultas independientes están en el [registro de pruebas](../../pruebas.md#eco-38--verificación-de-la-entrega-3).
+Verificación del 6 de diciembre de 2026 (hora de Colombia). La captura de inicio de sesión incluida muestra la contraseña oculta. Los resultados de las consultas independientes están en el [registro de pruebas](../../pruebas.md#eco-38--verificación-de-la-entrega-3).
 
 1. Abre el [estado de la API](https://ecoruta-api-1aju.onrender.com/api/health) y espera la respuesta con `estado: "ok"` antes de iniciar sesión.
-2. Abre el [login público](https://ecoruta-buenaventura.netlify.app/login), entra con el acceso de demostración facilitado por el equipo y verifica que se muestra el panel.
+2. Abre el [login público](https://ecoruta-buenaventura.netlify.app/login), entra con el acceso de demostración facilitado por el equipo y verifica que se muestra el panel. [Captura del login con contraseña oculta](01-login-censurado.jpg).
 3. Abre [Barrios y Rutas](https://ecoruta-buenaventura.netlify.app/barrios) y comprueba que aparecen los barrios y las rutas.
 4. Abre el [Mapa de Rutas](https://ecoruta-buenaventura.netlify.app/mapa-rutas) y selecciona Ruta 1 · Centro. Comprueba que el mapa, el perímetro y el trazado de cinco puntos se ven. Recarga y selecciona la misma ruta para repetir la comprobación visual.
 
