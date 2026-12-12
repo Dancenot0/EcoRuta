@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getResumen } from '../../api/endpoints.js';
+import { getEstadoSimulacion, getResumen } from '../../api/endpoints.js';
 import { ApiError } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -21,11 +21,19 @@ const pick = (o, ...keys) => {
 };
 const dash = (v) => (v === undefined ? '—' : v);
 
+// Texto del chip de la simulación: undefined mientras carga o si la consulta falla.
+const textoSimulados = (n) => {
+  if (n === undefined) return 'Simulación';
+  if (n === 0) return 'Sin camiones en ruta';
+  return `${n} camión${n === 1 ? '' : 'es'} en ruta`;
+};
+
 export default function DashboardPage() {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const [r, setR] = useState(null);
   const [error, setError] = useState(null);
+  const [simulados, setSimulados] = useState(undefined);
 
   useEffect(() => {
     let vivo = true;
@@ -44,6 +52,17 @@ export default function DashboardPage() {
       vivo = false;
     };
   }, [logout, navigate]);
+
+  // Camiones simulados en este momento (GET /api/admin/simulacion/estado). Si falla, el chip queda neutro.
+  useEffect(() => {
+    let vivo = true;
+    getEstadoSimulacion()
+      .then((d) => vivo && setSimulados(Number(d?.datos?.total_activas ?? 0)))
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, []);
 
   const veh = pick(r, 'vehiculos_operativos', 'total_vehiculos');
   const dispo = pick(r, 'vehiculos_disponibles');
@@ -129,16 +148,17 @@ export default function DashboardPage() {
         <ServiciosDelDia />
 
         <section className="panel">
-          <h2><Icon name="play" size={30} /> Simulación de Flota en Vivo <span className="chip"><u className="dot dot--ok" />2 camiones</span></h2>
-          {/* TODO: reemplazar la imagen por el mapa real con la simulación (entrega de simulación). */}
-          <img className="mapa" src={mapa} alt="Mapa de Buenaventura con dos camiones en ruta" />
+          <h2>
+            <Icon name="play" size={30} /> Simulación de Flota en Vivo
+            <span className="chip"><u className={`dot ${simulados ? 'dot--ok' : 'dot--warn'}`} />{textoSimulados(simulados)}</span>
+          </h2>
+          <Link to="/simulacion" aria-label="Abrir la simulación de los camiones">
+            <img className="mapa" src={mapa} alt="Vista previa del mapa de Buenaventura con la simulación de camiones" />
+          </Link>
           <div className="sim">
-            <div className="sim__track"><i /></div>
             <div className="sim__row">
-              <button type="button" className="sim__btn"><Icon name="pause" size={16} stroke={3} /> Pausar</button>
-              <span>1x / 2x</span>
-              <span className="toggle" aria-hidden="true"><i /></span>
-              <span className="sim__cada">Cada 5s <Icon name="down" size={18} /></span>
+              <Link to="/simulacion" className="sim__btn"><Icon name="play" size={16} stroke={3} /> Abrir simulación</Link>
+              <span className="sim__cada">Actualiza cada 5 s</span>
             </div>
           </div>
         </section>
