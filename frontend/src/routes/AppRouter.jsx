@@ -17,13 +17,12 @@ import VehiculosPage from '../pages/admin/vehiculos/VehiculosPage';
 import RegistrarVehiculoPage from '../pages/admin/vehiculos/RegistrarVehiculoPage';
 import DetalleVehiculoPage from '../pages/admin/vehiculos/DetalleVehiculoPage';
 import SeccionPage from '../pages/admin/SeccionPage';
+import ProgramacionPage from '../pages/admin/programaciones/ProgramacionPage.jsx';
 import ConductoresPage from '../pages/admin/conductores/ConductoresPage';
 import ConductorPerfilPage from '../pages/admin/conductores/ConductorPerfilPage';
-import TurnosPage from '../pages/admin/turnos/TurnosPage.jsx';
-import ProgramacionesPage from '../pages/admin/programaciones/ProgramacionesPage.jsx';
 
 // Secciones del menÃº que ya tienen su propia pantalla; las demÃ¡s muestran SeccionPage.
-const CON_PANTALLA = ['/dashboard', '/barrios', '/rutas', '/mapa-rutas', '/puntos-recoleccion', '/vehiculos', '/conductores'];
+const CON_PANTALLA = ['/dashboard', '/barrios', '/rutas', '/mapa-rutas', '/puntos-recoleccion', '/vehiculos', '/conductores', '/programacion'];
 
 export default function AppRouter() {
   return (
@@ -53,8 +52,7 @@ export default function AppRouter() {
               <Route path="/conductores" element={<ConductoresPage />} />
               <Route path="/conductores/nuevo" element={<ConductorPerfilPage />} />
               <Route path="/conductores/:id" element={<ConductorPerfilPage />} />
-            <Route path="/turnos" element={<TurnosPage />} />
-            <Route path="/programaciones" element={<ProgramacionesPage />} />
+              <Route path="/programacion" element={<ProgramacionPage />} />
               {SECCIONES.filter((s) => !CON_PANTALLA.includes(s.to)).map((s) => (
                 <Route key={s.to} path={s.to} element={<SeccionPage />} />
               ))}
@@ -67,4 +65,6 @@ export default function AppRouter() {
     </BrowserRouter>
   );
 }
+
+
 
