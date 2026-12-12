@@ -199,6 +199,34 @@ describe.skipIf(!cadena)('Turnos y programaciones contra PostgreSQL real (ECO-24
     expect(rows[0].estado).toBe('inactiva');
   });
 
+  it('guarda una sola programación cuando dos solicitudes compiten por el mismo vehículo', async () => {
+    const cuerpo = {
+      ...base(),
+      fecha_inicio: '2030-07-01',
+      fecha_fin: '2030-07-07',
+      dias_semana: [1],
+    };
+    const respuestas = await Promise.all([
+      crear(cuerpo),
+      crear({ ...cuerpo, conductor_id: ids.conductores.otro }),
+    ]);
+    for (const respuesta of respuestas.filter(({ status }) => status === 201)) {
+      ids.programaciones.push(respuesta.body.datos.id);
+    }
+
+    expect(respuestas.map(({ status }) => status).sort()).toEqual([201, 409]);
+    const conflicto = respuestas.find(({ status }) => status === 409);
+    expect(conflicto.body.conflictos).toEqual([
+      expect.objectContaining({ tipo: 'vehiculo', dias_en_comun: [1] }),
+    ]);
+    const listado = await request(app)
+      .get('/api/admin/programaciones')
+      .query({ fecha: cuerpo.fecha_inicio, vehiculo_id: cuerpo.vehiculo_id })
+      .set(admin())
+      .expect(200);
+    expect(listado.body.datos).toHaveLength(1);
+  });
+
   it('filtra por fecha con el día de la semana', async () => {
     const lunes = await request(app)
       .get(`/api/admin/programaciones?fecha=2030-03-04&vehiculo_id=${ids.vehiculos.disponible}`)

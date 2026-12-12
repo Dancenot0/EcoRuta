@@ -156,12 +156,12 @@ El backend usa **Vitest** y **Supertest**. La suite principal simula PostgreSQL,
 
 ```bash
 cd backend
-npm install
+npm ci
 npm test            # ejecuta toda la suite
 npm run test:watch  # modo interactivo
 ```
 
-Resultado al 07/12/2026, sin base: **261 pruebas aprobadas y 29 omitidas (290 en total), 0 fallos**. Las omitidas son las de integración, que solo corren con `TEST_DATABASE_URL` (ver abajo).
+Resultado al 12/12/2026, sin base: **328 pruebas aprobadas y 41 omitidas (369 en total), 0 fallos**. Las omitidas son las de integración, que solo corren con `TEST_DATABASE_URL` (ver abajo).
 
 Cubre:
 
@@ -172,6 +172,7 @@ Cubre:
 - conductores: crear, listar, editar, desactivar sin borrar, categorías, fecha de vencimiento, documento y licencia repetidos (409);
 - barrios: crear, listar y filtrar por comuna o texto, editar, desactivar sin borrar y nombre repetido (409);
 - rutas: validación del trazado, estados y datos de entrada; puntos de recolección por barrio; posiciones de los camiones con token del dispositivo;
+- turnos y programación: guardado, filtros por fecha, rechazos por recursos no habilitados y conflictos de horario;
 - CORS y JSON mal formado.
 
 Con PostgreSQL real (rama `test` de Neon o una base local) para no tocar los datos de `dev`:
@@ -181,9 +182,17 @@ $env:TEST_DATABASE_URL="postgresql://usuario:clave@host:puerto/ecoruta?sslmode=r
 npm test
 ```
 
-Con esa variable corren además las pruebas de integración: el login, y los vehículos y conductores
-con placa, documento y licencia repetidos (RNF-16), contra la base real. Crean sus propios datos y los
-borran al terminar; la base solo necesita las migraciones.
+Con `TEST_DATABASE_URL` y las migraciones aplicadas también corren las pruebas de integración.
+Para revisar solo turnos y programación:
+
+```bash
+npm test -- tests/programaciones.test.js tests/integracion-programaciones.test.js
+```
+
+La suite completa pasó **369 pruebas** con PostgreSQL 18.7 local. Para cargar datos de
+demostración, usa `npm run seed` en una base dedicada recién migrada. Incluye barrios,
+vehículos, conductores, turnos y rutas con trazado. En diciembre de 2026, la Ruta 2
+tiene servicio de mañana los martes, jueves, sábados y domingos.
 
 El registro detallado (paso, resultado esperado, resultado obtenido y fecha) está en
 [`docs/pruebas.md`](docs/pruebas.md), con las respuestas guardadas en `docs/evidencia/`.

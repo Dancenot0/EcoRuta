@@ -67,10 +67,10 @@ JOIN vehiculos v   ON v.placa = x.placa
 JOIN conductores c ON c.documento = x.doc
 JOIN turnos t      ON t.nombre = x.turno;
 
--- Dias de cada programacion: Ruta 1 lunes, miercoles y viernes; Ruta 2 martes, jueves y sabado
+-- Dias de cada programacion: Ruta 1 lunes, miercoles y viernes; Ruta 2 martes, jueves, sábado y domingo (demostración de cierre)
 INSERT INTO programacion_dias (programacion_id, dia_semana)
 SELECT p.id, d.dia FROM programaciones p
 JOIN rutas r ON r.id = p.ruta_id
 JOIN LATERAL (
-  SELECT UNNEST(CASE WHEN r.nombre = 'Ruta 1 · Centro' THEN ARRAY[1,3,5] ELSE ARRAY[2,4,6] END)::smallint AS dia
+  SELECT UNNEST(CASE WHEN r.nombre = 'Ruta 1 · Centro' THEN ARRAY[1,3,5] ELSE ARRAY[2,4,6,7] END)::smallint AS dia
 ) d ON TRUE;

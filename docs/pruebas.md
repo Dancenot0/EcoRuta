@@ -305,3 +305,20 @@ Problemas que aparecieron al seguir el README y su solución:
 | Ejecutar `npm test` sin `TEST_DATABASE_URL` | Sin fallos; los casos de integración se omiten | 261 aprobadas y 29 omitidas, de 290 | 2026-12-07 |
 
 [Capturas y pasos de reproducción](evidencia/entrega-3/README.md).
+
+## ECO-29 · Pruebas de la entrega 4
+
+Ejecución del **12 de diciembre de 2026** (hora de Colombia) sobre la rama de ECO-24 con el caso adicional de concurrencia de ECO-29. Los casos de escritura usaron PostgreSQL 18.7 local con migraciones y datos de ejemplo.
+
+| Paso | Esperado | Obtenido | Fecha |
+|---|---|---|---|
+| Abrir el login público y consultar el estado de Render | Login accesible y API activa | Netlify HTTP 200. Render devolvió `estado: ok` | 2026-12-12 |
+| Ejecutar `npm test` sin base | Casos sin PostgreSQL aprobados | 328 aprobados, 41 omitidos, 0 fallos | 2026-12-12 |
+| Aplicar migraciones, ejecutar `npm run seed` y correr `npm test` con PostgreSQL local | Carga de ejemplos y suite completa sin fallos | 3 scripts de datos cargados; 369 pruebas aprobadas | 2026-12-12 |
+| Ejecutar casos de login, vehículos, conductores y rutas | Login válido, CRUD y validaciones, trazado recuperable | Pasaron las suites de API e integración correspondientes | 2026-12-12 |
+| Crear turno y guardar programación con sus días | 201 y días almacenados | Pasaron los casos de turno diurno, nocturno y programación persistida | 2026-12-12 |
+| Programar con vehículo en mantenimiento, conductor inactivo o ruta suspendida | 422 con el campo correspondiente y sin guardar | Los tres casos pasaron en PostgreSQL local | 2026-12-12 |
+| Enviar dos solicitudes simultáneas con el mismo vehículo, turno y día | Una se guarda y la otra devuelve 409; queda una sola programación | 201 y 409, conflicto de vehículo y un registro en el listado | 2026-12-12 |
+| Repetir el flujo autenticado desde el navegador público | Login, vehículos, conductores, rutas y programación verificables en el despliegue | Pendiente. Esta sesión solo verificó la disponibilidad del login y de la API públicos | Pendiente |
+
+En el entorno de demostración, la Ruta 2 · Sur queda programada también para el **domingo 13 de diciembre** en el turno Mañana con el vehículo TUR102. El seed se verificó en una base nueva. La base pública y la rama de pruebas en Neon quedaron fuera de esta ejecución.
