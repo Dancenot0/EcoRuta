@@ -1,4 +1,4 @@
-﻿import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '../auth/AuthContext.jsx';
 import ProtectedRoute from '../auth/ProtectedRoute.jsx';
 import Layout from '../components/Layout.jsx';
@@ -21,7 +21,7 @@ import ProgramacionPage from '../pages/admin/programaciones/ProgramacionPage.jsx
 import ConductoresPage from '../pages/admin/conductores/ConductoresPage';
 import ConductorPerfilPage from '../pages/admin/conductores/ConductorPerfilPage';
 
-// Secciones del menÃº que ya tienen su propia pantalla; las demÃ¡s muestran SeccionPage.
+// Secciones del menú que ya tienen su propia pantalla; las demás muestran SeccionPage.
 const CON_PANTALLA = ['/dashboard', '/barrios', '/rutas', '/mapa-rutas', '/puntos-recoleccion', '/vehiculos', '/conductores', '/programacion'];
 
 export default function AppRouter() {
@@ -65,6 +65,3 @@ export default function AppRouter() {
     </BrowserRouter>
   );
 }
-
-
-
