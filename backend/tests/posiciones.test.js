@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
+import jwt from 'jsonwebtoken';
 
 const mockClient = {
   query: vi.fn(),
@@ -373,7 +374,22 @@ describe('Hora de la posición', () => {
   });
 });
 
-describe('GET /api/posiciones/ultimas (RF-29, RNF-09, RNF-19)', () => {
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'clave-de-prueba-posiciones';
+const tokenDe = (rol) =>
+  jwt.sign({ id: 1, nombre: 'Prueba', correo: 'prueba@ecoruta.co', rol }, process.env.JWT_SECRET, {
+    expiresIn: '1h',
+  });
+const ULTIMAS = '/api/admin/posiciones/ultimas';
+
+describe('GET /api/admin/posiciones/ultimas (RF-29, RNF-09, RNF-19)', () => {
+  it('ya no es pública: la ruta vieja da 404, sin token 401 y un ciudadano 403, sin consultar la base', async () => {
+    expect((await request(app).get('/api/posiciones/ultimas')).status).toBe(404);
+    expect((await request(app).get(ULTIMAS)).status).toBe(401);
+    const res = await request(app).get(ULTIMAS).set('Authorization', `Bearer ${tokenDe('ciudadano')}`);
+    expect(res.status).toBe(403);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it('devuelve las últimas posiciones con coordenadas numéricas y sin datos de personas', async () => {
     query.mockResolvedValueOnce({
       rows: [
@@ -392,7 +408,7 @@ describe('GET /api/posiciones/ultimas (RF-29, RNF-09, RNF-19)', () => {
       ],
     });
 
-    const res = await request(app).get('/api/posiciones/ultimas');
+    const res = await request(app).get(ULTIMAS).set('Authorization', `Bearer ${tokenDe('admin')}`);
 
     expect(res.status).toBe(200);
     expect(res.body.datos).toHaveLength(1);
@@ -411,7 +427,7 @@ describe('GET /api/posiciones/ultimas (RF-29, RNF-09, RNF-19)', () => {
   it('aplica filtros vehiculo_id y minutos con parámetros ($1, $2)', async () => {
     query.mockResolvedValueOnce({ rows: [] });
 
-    const res = await request(app).get('/api/posiciones/ultimas?vehiculo_id=2&minutos=15');
+    const res = await request(app).get(`${ULTIMAS}?vehiculo_id=2&minutos=15`).set('Authorization', `Bearer ${tokenDe('admin')}`);
 
     expect(res.status).toBe(200);
     expect(res.body.datos).toEqual([]);
@@ -422,10 +438,10 @@ describe('GET /api/posiciones/ultimas (RF-29, RNF-09, RNF-19)', () => {
   });
 
   it('responde 400 si vehiculo_id o minutos no son válidos sin consultar la base', async () => {
-    const res1 = await request(app).get('/api/posiciones/ultimas?vehiculo_id=abc');
+    const res1 = await request(app).get(`${ULTIMAS}?vehiculo_id=abc`).set('Authorization', `Bearer ${tokenDe('admin')}`);
     expect(res1.status).toBe(400);
 
-    const res2 = await request(app).get('/api/posiciones/ultimas?minutos=0');
+    const res2 = await request(app).get(`${ULTIMAS}?minutos=0`).set('Authorization', `Bearer ${tokenDe('admin')}`);
     expect(res2.status).toBe(400);
     expect(query).not.toHaveBeenCalled();
   });

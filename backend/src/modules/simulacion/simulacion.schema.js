@@ -81,6 +81,8 @@ export const iniciarSimulacionSchema = z
     velocidad_kmh: velocidadSchema.optional(),
     bucle: z.boolean({ error: 'El campo bucle debe ser booleano (true o false).' }).optional(),
   })
+  // Rechaza claves desconocidas: un error de escritura como { "programacion": 5 } no debe iniciar 2 camiones.
+  .strict()
   .superRefine((datos, ctx) => {
     const formas = [
       datos.programacion_id !== undefined,
@@ -144,6 +146,7 @@ export const detenerSimulacionSchema = z
       'El identificador del vehículo (vehiculo_id) debe ser un entero positivo.'
     ).optional(),
   })
+  .strict()
   .superRefine((datos, ctx) => {
     if (datos.programacion_id !== undefined && datos.vehiculo_id !== undefined) {
       ctx.addIssue({

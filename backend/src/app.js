@@ -3,7 +3,6 @@ import cors from 'cors';
 import authRoutes from './routes/authRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import posicionesRoutes from './modules/posiciones/posiciones.routes.js';
-import simulacionRoutes from './modules/simulacion/simulacion.routes.js';
 
 const app = express();
 
@@ -36,7 +35,7 @@ app.use(
     origin: (origin, callback) => callback(null, origenPermitido(origin)),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Dispositivo-Token'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
 
@@ -55,7 +54,6 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/posiciones', posicionesRoutes);
-app.use('/api/simulacion', simulacionRoutes);
 
 // Manejador de rutas no encontradas (404)
 app.use((req, res) => {

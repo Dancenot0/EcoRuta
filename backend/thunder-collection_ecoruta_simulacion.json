@@ -24,7 +24,7 @@
       ],
       "body": {
         "type": "json",
-        "raw": "{\n  \"correo\": \"admin@ecoruta.co\",\n  \"contrasena\": \"Admin123456*\"\n}",
+        "raw": "{\n  \"correo\": \"admin@ecoruta.co\",\n  \"contrasena\": \"TU_CONTRASENA\"\n}",
         "form": []
       }
     },
@@ -33,7 +33,7 @@
       "colId": "ecoruta-simulacion-eco",
       "containerId": "",
       "name": "2. Iniciar simulación (2 camiones con velocidad configurable)",
-      "url": "http://localhost:3000/api/simulacion/iniciar",
+      "url": "http://localhost:3000/api/admin/simulacion/iniciar",
       "method": "POST",
       "sortNum": 20000,
       "created": "2026-12-07T16:30:00.000Z",
@@ -59,7 +59,7 @@
       "colId": "ecoruta-simulacion-eco",
       "containerId": "",
       "name": "3. Ver estado de la simulación",
-      "url": "http://localhost:3000/api/simulacion/estado",
+      "url": "http://localhost:3000/api/admin/simulacion/estado",
       "method": "GET",
       "sortNum": 30000,
       "created": "2026-12-07T16:30:00.000Z",
@@ -75,20 +75,25 @@
       "_id": "req-sim-4",
       "colId": "ecoruta-simulacion-eco",
       "containerId": "",
-      "name": "4. Consultar últimas posiciones (GET /api/posiciones/ultimas)",
-      "url": "http://localhost:3000/api/posiciones/ultimas",
+      "name": "4. Consultar últimas posiciones (GET /api/admin/posiciones/ultimas)",
+      "url": "http://localhost:3000/api/admin/posiciones/ultimas",
       "method": "GET",
       "sortNum": 40000,
       "created": "2026-12-07T16:30:00.000Z",
       "modified": "2026-12-07T16:30:00.000Z",
-      "headers": []
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{jwt_token}}"
+        }
+      ]
     },
     {
       "_id": "req-sim-5",
       "colId": "ecoruta-simulacion-eco",
       "containerId": "",
       "name": "5. Detener simulación",
-      "url": "http://localhost:3000/api/simulacion/detener",
+      "url": "http://localhost:3000/api/admin/simulacion/detener",
       "method": "POST",
       "sortNum": 50000,
       "created": "2026-12-07T16:30:00.000Z",

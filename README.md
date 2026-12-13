@@ -255,6 +255,30 @@ Todas las rutas `/api/admin/...` exigen `Authorization: Bearer <token>` de un us
 | PATCH | `/api/admin/rutas/:id/estado` | Activar o suspender una ruta |
 | PUT | `/api/admin/rutas/:id/trazado` | Guardar el trazado dibujado en el mapa |
 | POST | `/api/posiciones` | Posición de un camión (token del dispositivo, no de usuario) |
+| GET | `/api/admin/posiciones/ultimas` | Última posición de cada camión con su placa (filtros `vehiculo_id` y `minutos`) |
+| GET | `/api/admin/simulacion/estado` | Camiones que se están simulando y su avance |
+| POST | `/api/admin/simulacion/iniciar` | Simular hasta 2 camiones sobre el trazado de su ruta (velocidad de 1 a 120 km/h) |
+| POST | `/api/admin/simulacion/detener` | Detener un camión (`programacion_id` o `vehiculo_id`) o todos |
+
+### Simular los camiones
+
+Hay dos formas, y se usa **una u otra**, no las dos a la vez, porque las dos eligen las mismas programaciones
+y las posiciones se mezclarían:
+
+1. **Desde la API (Thunder o el panel):** `POST /api/admin/simulacion/iniciar` con el token del administrador.
+   Cada 5 segundos guarda una nueva posición. Colección: `backend/thunder-collection_ecoruta_simulacion.json`.
+2. **Con el script GPS**, que envía las posiciones a `POST /api/posiciones` como lo haría un GPS real.
+   Necesita `POSICIONES_TOKEN` en `backend/.env`. Las opciones van después de `--`:
+
+   ```bash
+   cd backend
+   npm run simulador -- --velocidad=30 --pasos=5
+   npm run simulador -- --velocidad1=25 --velocidad2=40 --bucle --url=https://ecoruta-api-1aju.onrender.com
+   ```
+
+La simulación de la API vive en la memoria del servidor: en Render (plan gratuito) se pierde si el servicio
+se duerme, se reinicia o se vuelve a desplegar, y hay que iniciarla otra vez. Los temporizadores no cuentan
+como visitas, así que no evitan que Render se duerma.
 
 ## Entregas y releases
 

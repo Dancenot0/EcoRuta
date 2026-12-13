@@ -41,7 +41,8 @@ const leerTextoFlag = (args, nombre, defecto) => {
  * Parsea argumentos CLI y variables de entorno del simulador GPS.
  */
 export const parsearOpcionesSimulador = (argv = process.argv.slice(2), env = process.env) => {
-  const velocidadEnv = Number(env.VELOCIDAD_SIMULADA_KMH);
+  // Una variable vacía (VELOCIDAD_SIMULADA_KMH=) no debe convertirse en 0 km/h y terminar en 1 km/h.
+  const velocidadEnv = Number(env.VELOCIDAD_SIMULADA_KMH || NaN);
   const velocidadBase = Number.isFinite(velocidadEnv) ? velocidadEnv : VELOCIDAD_DEFECTO_KMH;
   const velocidadGeneral = Math.min(
     VELOCIDAD_MAX_KMH,
@@ -85,6 +86,8 @@ export const enviarPosicionGps = async (
 ) => {
   const respuesta = await fetchFn(`${apiUrl}/api/posiciones`, {
     method: 'POST',
+    // Si la API no responde en 15 s (Render dormido o sin red) se corta y el siguiente paso vuelve a intentar.
+    signal: AbortSignal.timeout(15000),
     headers: {
       'Content-Type': 'application/json',
       'X-Dispositivo-Token': token,

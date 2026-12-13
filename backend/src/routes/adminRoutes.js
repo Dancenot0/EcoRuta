@@ -5,6 +5,9 @@ import conductoresRoutes from '../modules/conductores/conductores.routes.js';
 import { validarConsulta } from '../middlewares/validar.js';
 import { obtenerResumen, listarServiciosHoy } from '../controllers/dashboardController.js';
 import { serviciosHoySchema } from '../schemas/dashboardSchemas.js';
+import simulacionRoutes from '../modules/simulacion/simulacion.routes.js';
+import { listarUltimas } from '../modules/posiciones/posiciones.controller.js';
+import { listarUltimasQuerySchema } from '../modules/posiciones/posiciones.schema.js';
 import vehiculosRoutes from '../modules/vehiculos/vehiculos.routes.js';
 import barriosRoutes from '../modules/barrios/barrios.routes.js';
 import rutasRoutes from '../modules/rutas/rutas.routes.js';
@@ -35,6 +38,11 @@ router.get('/dashboard-resumen', obtenerResumen);
 
 // Servicios programados de hoy, con filtros por zona, comuna y estado (RF-23, RF-24)
 router.get('/servicios-hoy', validarConsulta(serviciosHoySchema), listarServiciosHoy);
+
+// Simulación de hasta 2 camiones (RF-26 a RF-28) y última posición de cada camión con su placa (RF-29).
+// El panel ciudadano usa su propia ruta pública, sin placa ni conductor (RNF-05, RNF-19).
+router.use('/simulacion', simulacionRoutes);
+router.get('/posiciones/ultimas', validarConsulta(listarUltimasQuerySchema), listarUltimas);
 
 // Gestión de vehículos con placa única y estados (RF-07 a RF-09)
 router.use('/vehiculos', vehiculosRoutes);

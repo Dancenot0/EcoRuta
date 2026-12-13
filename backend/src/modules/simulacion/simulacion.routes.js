@@ -1,6 +1,4 @@
 import { Router } from 'express';
-import { autenticar } from '../../middlewares/autenticar.js';
-import { soloAdmin } from '../../middlewares/soloAdmin.js';
 import { validar } from '../../middlewares/validar.js';
 import { detener, estado, iniciar } from './simulacion.controller.js';
 import {
@@ -10,8 +8,8 @@ import {
 
 const router = Router();
 
-// El administrador inicia, consulta y detiene la simulación (RF-04, RF-26).
-router.use(autenticar, soloAdmin);
+// El administrador inicia, consulta y detiene la simulación (RF-26).
+// Se monta en routes/adminRoutes.js como /api/admin/simulacion, que ya exige autenticar + soloAdmin (RF-04).
 
 router.get('/estado', estado);
 router.post('/iniciar', validar(iniciarSimulacionSchema), iniciar);

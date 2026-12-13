@@ -201,11 +201,11 @@ describe('Geometría Haversine de simulación', () => {
   });
 });
 
-describe('Seguridad en /api/simulacion (RF-04)', () => {
+describe('Seguridad en /api/admin/simulacion (RF-04)', () => {
   it.each([
-    ['get', '/api/simulacion/estado'],
-    ['post', '/api/simulacion/iniciar'],
-    ['post', '/api/simulacion/detener'],
+    ['get', '/api/admin/simulacion/estado'],
+    ['post', '/api/admin/simulacion/iniciar'],
+    ['post', '/api/admin/simulacion/detener'],
   ])('%s %s responde 401 sin token y no consulta la base', async (metodo, ruta) => {
     const res = await request(app)[metodo](ruta);
     expect(res.status).toBe(401);
@@ -214,7 +214,7 @@ describe('Seguridad en /api/simulacion (RF-04)', () => {
 
   it('responde 403 si el usuario no es administrador', async () => {
     const res = await request(app)
-      .post('/api/simulacion/iniciar')
+      .post('/api/admin/simulacion/iniciar')
       .set('Authorization', `Bearer ${tokenDe('ciudadano')}`)
       .send({});
     expect(res.status).toBe(403);
@@ -222,12 +222,12 @@ describe('Seguridad en /api/simulacion (RF-04)', () => {
   });
 });
 
-describe('Endpoints POST /api/simulacion/iniciar, /detener y GET /estado (RF-26, RF-27, RNF-19)', () => {
+describe('Endpoints POST /api/admin/simulacion/iniciar, /detener y GET /estado (RF-26, RF-27, RNF-19)', () => {
   it('inicia la simulación de un servicio programado, guarda posición inicial y no usa datos de conductores', async () => {
     configurarMocksBase([SERVICIO_1]);
 
     const res = await request(app)
-      .post('/api/simulacion/iniciar')
+      .post('/api/admin/simulacion/iniciar')
       .set('Authorization', `Bearer ${tokenAdmin()}`)
       .send({ programacion_id: 1, velocidad_kmh: 30 });
 
@@ -255,7 +255,7 @@ describe('Endpoints POST /api/simulacion/iniciar, /detener y GET /estado (RF-26,
     configurarMocksBase([SERVICIO_1, SERVICIO_2, SERVICIO_3]);
 
     const resInicio = await request(app)
-      .post('/api/simulacion/iniciar')
+      .post('/api/admin/simulacion/iniciar')
       .set('Authorization', `Bearer ${tokenAdmin()}`)
       .send({
         camiones: [
@@ -269,7 +269,7 @@ describe('Endpoints POST /api/simulacion/iniciar, /detener y GET /estado (RF-26,
     expect(resInicio.body.datos.activas.map((c) => c.velocidad_kmh)).toEqual([20, 40]);
 
     const resTercero = await request(app)
-      .post('/api/simulacion/iniciar')
+      .post('/api/admin/simulacion/iniciar')
       .set('Authorization', `Bearer ${tokenAdmin()}`)
       .send({ programacion_id: 3, velocidad_kmh: 25 });
 
@@ -283,7 +283,7 @@ describe('Endpoints POST /api/simulacion/iniciar, /detener y GET /estado (RF-26,
     configurarMocksBase([SERVICIO_1]);
 
     const res = await request(app)
-      .post('/api/simulacion/iniciar')
+      .post('/api/admin/simulacion/iniciar')
       .set('Authorization', `Bearer ${tokenAdmin()}`)
       .send({ programacion_id: 1, velocidad_kmh: 120, bucle: false });
 
@@ -291,14 +291,14 @@ describe('Endpoints POST /api/simulacion/iniciar, /detener y GET /estado (RF-26,
 
     await vi.advanceTimersByTimeAsync(5000);
     let estadoRes = await request(app)
-      .get('/api/simulacion/estado')
+      .get('/api/admin/simulacion/estado')
       .set('Authorization', `Bearer ${tokenAdmin()}`);
     expect(estadoRes.body.datos.total_activas).toBe(1);
     expect(estadoRes.body.datos.activas[0].progreso_porcentaje).toBeGreaterThan(50);
 
     await vi.advanceTimersByTimeAsync(5000);
     estadoRes = await request(app)
-      .get('/api/simulacion/estado')
+      .get('/api/admin/simulacion/estado')
       .set('Authorization', `Bearer ${tokenAdmin()}`);
     expect(estadoRes.body.datos.total_activas).toBe(0);
   });
@@ -307,12 +307,12 @@ describe('Endpoints POST /api/simulacion/iniciar, /detener y GET /estado (RF-26,
     configurarMocksBase([SERVICIO_1, SERVICIO_2]);
 
     await request(app)
-      .post('/api/simulacion/iniciar')
+      .post('/api/admin/simulacion/iniciar')
       .set('Authorization', `Bearer ${tokenAdmin()}`)
       .send({ programacion_ids: [1, 2], velocidad_kmh: 25 });
 
     const detUno = await request(app)
-      .post('/api/simulacion/detener')
+      .post('/api/admin/simulacion/detener')
       .set('Authorization', `Bearer ${tokenAdmin()}`)
       .send({ programacion_id: 1 });
 
@@ -321,7 +321,7 @@ describe('Endpoints POST /api/simulacion/iniciar, /detener y GET /estado (RF-26,
     expect(detUno.body.datos.activas).toHaveLength(1);
 
     const detTodos = await request(app)
-      .post('/api/simulacion/detener')
+      .post('/api/admin/simulacion/detener')
       .set('Authorization', `Bearer ${tokenAdmin()}`)
       .send({});
 
@@ -332,13 +332,13 @@ describe('Endpoints POST /api/simulacion/iniciar, /detener y GET /estado (RF-26,
 
   it('rechaza velocidades inválidas o más de 2 camiones en la petición (400)', async () => {
     const resVel = await request(app)
-      .post('/api/simulacion/iniciar')
+      .post('/api/admin/simulacion/iniciar')
       .set('Authorization', `Bearer ${tokenAdmin()}`)
       .send({ programacion_id: 1, velocidad_kmh: 0 });
     expect(resVel.status).toBe(400);
 
     const resTres = await request(app)
-      .post('/api/simulacion/iniciar')
+      .post('/api/admin/simulacion/iniciar')
       .set('Authorization', `Bearer ${tokenAdmin()}`)
       .send({ programacion_ids: [1, 2, 3] });
     expect(resTres.status).toBe(400);
@@ -348,21 +348,119 @@ describe('Endpoints POST /api/simulacion/iniciar, /detener y GET /estado (RF-26,
   it('responde 404 si la programación no existe y 409 si la ruta no tiene trazado', async () => {
     configurarMocksBase([SERVICIO_1]);
     const res404 = await request(app)
-      .post('/api/simulacion/iniciar')
+      .post('/api/admin/simulacion/iniciar')
       .set('Authorization', `Bearer ${tokenAdmin()}`)
       .send({ programacion_id: 999 });
     expect(res404.status).toBe(404);
 
     configurarMocksBase([{ ...SERVICIO_1, trazado: null }]);
     const resSinTrazado = await request(app)
-      .post('/api/simulacion/iniciar')
+      .post('/api/admin/simulacion/iniciar')
       .set('Authorization', `Bearer ${tokenAdmin()}`)
       .send({ programacion_id: 1 });
     expect(resSinTrazado.status).toBe(409);
   });
 });
 
+describe('Inicio de la simulación: doble clic, claves desconocidas e inicio a medias', () => {
+  // La base tarda un poco en responder: así las dos peticiones se cruzan como en un doble clic real.
+  const conDemoraEnLaBase = () => {
+    const original = query.getMockImplementation();
+    query.mockImplementation(async (...args) => {
+      await new Promise((resolver) => setTimeout(resolver, 30));
+      return original(...args);
+    });
+  };
+  it('dos POST /iniciar al mismo tiempo para el mismo camión: uno inicia y el otro responde 409', async () => {
+    configurarMocksBase([SERVICIO_1]);
+    conDemoraEnLaBase();
+
+    const [a, b] = await Promise.all([
+      request(app)
+        .post('/api/admin/simulacion/iniciar')
+        .set('Authorization', `Bearer ${tokenAdmin()}`)
+        .send({ programacion_id: 1 }),
+      request(app)
+        .post('/api/admin/simulacion/iniciar')
+        .set('Authorization', `Bearer ${tokenAdmin()}`)
+        .send({ programacion_id: 1 }),
+    ]);
+
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+
+    const estado = await request(app)
+      .get('/api/admin/simulacion/estado')
+      .set('Authorization', `Bearer ${tokenAdmin()}`);
+    expect(estado.body.datos.total_activas).toBe(1);
+  });
+
+  it('dos POST /iniciar sin programación al mismo tiempo no pasan el límite de 2 camiones', async () => {
+    configurarMocksBase([SERVICIO_1, SERVICIO_2]);
+    conDemoraEnLaBase();
+
+    const respuestas = await Promise.all(
+      [1, 2].map(() =>
+        request(app)
+          .post('/api/admin/simulacion/iniciar')
+          .set('Authorization', `Bearer ${tokenAdmin()}`)
+          .send({})
+      )
+    );
+
+    expect(respuestas.map((r) => r.status).sort()).toEqual([200, 409]);
+
+    const estado = await request(app)
+      .get('/api/admin/simulacion/estado')
+      .set('Authorization', `Bearer ${tokenAdmin()}`);
+    expect(estado.body.datos.total_activas).toBe(2);
+  });
+
+  it('rechaza claves desconocidas (400) en vez de iniciar 2 camiones automáticos', async () => {
+    const res = await request(app)
+      .post('/api/admin/simulacion/iniciar')
+      .set('Authorization', `Bearer ${tokenAdmin()}`)
+      .send({ programacion: 5 });
+
+    expect(res.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('si falla la posición inicial del 2.º camión, también se detiene el 1.º', async () => {
+    configurarMocksBase([SERVICIO_1, SERVICIO_2]);
+    const original = mockClient.query.getMockImplementation();
+    mockClient.query.mockImplementation(async (sql, params) => {
+      if (sql.includes('INSERT INTO posiciones') && params[0] === 2) {
+        throw new Error('fallo simulado al guardar');
+      }
+      return original(sql, params);
+    });
+
+    const res = await request(app)
+      .post('/api/admin/simulacion/iniciar')
+      .set('Authorization', `Bearer ${tokenAdmin()}`)
+      .send({ programacion_ids: [1, 2] });
+    expect(res.status).toBe(500);
+
+    const estado = await request(app)
+      .get('/api/admin/simulacion/estado')
+      .set('Authorization', `Bearer ${tokenAdmin()}`);
+    expect(estado.body.datos.total_activas).toBe(0);
+  });
+
+  it('la ruta vieja /api/simulacion ya no existe (ahora va bajo /api/admin)', async () => {
+    const res = await request(app)
+      .get('/api/simulacion/estado')
+      .set('Authorization', `Bearer ${tokenAdmin()}`);
+    expect(res.status).toBe(404);
+  });
+});
+
 describe('Script simulador.js (modo GPS con fetch)', () => {
+  it('una VELOCIDAD_SIMULADA_KMH vacía usa la velocidad por defecto y no 1 km/h', () => {
+    const opts = parsearOpcionesSimulador([], { VELOCIDAD_SIMULADA_KMH: '', POSICIONES_TOKEN: 'x' });
+    expect(opts.velocidades).toEqual([25, 25]);
+  });
+
   it('parsea argumentos CLI de velocidad, intervalo, bucle y pasos', () => {
     const opts = parsearOpcionesSimulador(
       ['--velocidad1=28', '--velocidad2=35', '--intervalo=2000', '--bucle', '--pasos=4', '--url=http://127.0.0.1:4000'],

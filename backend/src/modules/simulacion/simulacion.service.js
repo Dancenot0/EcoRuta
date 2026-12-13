@@ -212,7 +212,18 @@ const ejecutarPasoSimulacion = async (sim, registrarFn, intervaloMs) => {
  * Inicia la simulación de 1 o hasta 2 servicios programados (RF-26, RF-27).
  * Registra la posición inicial de inmediato y luego avanza cada 5 segundos.
  */
-export const iniciarSimulacion = async (
+// Cola de inicios: si llegan dos POST /iniciar a la vez (doble clic), el segundo espera a que termine
+// el primero. Así ve los camiones que el primero ya puso en marcha y no se pasa del límite de 2
+// ni deja temporizadores duplicados que /detener no alcanza.
+let colaDeInicio = Promise.resolve();
+
+export const iniciarSimulacion = (opciones, dependencias) => {
+  const turno = colaDeInicio.then(() => iniciarSimulacionSinCola(opciones, dependencias));
+  colaDeInicio = turno.catch(() => {});
+  return turno;
+};
+
+const iniciarSimulacionSinCola = async (
   { objetivos = null, velocidad_kmh, bucle = false } = {},
   {
     intervaloMs = INTERVALO_SIMULACION_MS,
@@ -223,7 +234,9 @@ export const iniciarSimulacion = async (
   if (carga.error) return carga;
 
   const iniciadas = [];
+  const vehiculosIniciados = [];
 
+  try {
   for (const srv of carga.servicios) {
     const trazado = srv.trazado.map(([lat, lng]) => [Number(lat), Number(lng)]);
     const longitudTotal = Number(longitudTrazadoMetros(trazado).toFixed(2));
@@ -272,7 +285,13 @@ export const iniciarSimulacion = async (
     sim.timer = timer;
 
     simulacionesActivas.set(sim.vehiculo_id, sim);
+    vehiculosIniciados.push(sim.vehiculo_id);
     iniciadas.push(resumirSimulacion(sim));
+  }
+  } catch (error) {
+    // Si falla el 2.º camión, se detiene también el 1.º: o arrancan todos o ninguno.
+    vehiculosIniciados.forEach(limpiarSimulacion);
+    throw error;
   }
 
   return {
