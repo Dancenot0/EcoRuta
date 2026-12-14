@@ -221,6 +221,25 @@ describe('Validación de datos de la programación (RF-19)', () => {
     expect(pool.connect).not.toHaveBeenCalled();
   });
 
+  it('rechaza el año 0000 y los id que no caben en la base con 400, sin consultarla', async () => {
+    const fecha = await request(app)
+      .post('/api/admin/programaciones')
+      .set(admin())
+      .send({ ...VALIDA, fecha_inicio: '0000-01-01' });
+    expect(fecha.status).toBe(400);
+
+    const vehiculo = await request(app)
+      .post('/api/admin/programaciones')
+      .set(admin())
+      .send({ ...VALIDA, vehiculo_id: 3000000000 });
+    expect(vehiculo.status).toBe(400);
+
+    expect((await request(app).get('/api/admin/programaciones/3000000000').set(admin())).status).toBe(400);
+    expect((await request(app).get('/api/admin/turnos/3000000000').set(admin())).status).toBe(400);
+    expect(pool.connect).not.toHaveBeenCalled();
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it('rechaza un filtro de fecha imposible', async () => {
     const res = await request(app).get('/api/admin/programaciones?fecha=2026-13-01').set(admin());
     expect(res.status).toBe(400);
@@ -373,6 +392,20 @@ describe('Conflictos de RF-21', () => {
     expect(res.body.mensaje).toContain('Hay 2 conflictos en total.');
   });
 
+  it('no da conflicto si el día en común no cae en las fechas que comparten', async () => {
+    // La otra programación tiene los lunes del 1 al 16 de diciembre y la nueva los lunes del 15 al 31.
+    // Solo comparten el martes 15 y el miércoles 16, así que nunca coinciden en un lunes.
+    const cliente = crearCliente({
+      conflictos: [{ ...CONFLICTO, fecha_inicio: '2026-12-01', fecha_fin: '2026-12-16', dias_semana: [1] }],
+    });
+    const res = await request(app)
+      .post('/api/admin/programaciones')
+      .set(admin())
+      .send({ ...VALIDA, vehiculo_id: 1, fecha_inicio: '2026-12-15', fecha_fin: '2026-12-31', dias_semana: [1] });
+    expect(res.status).toBe(201);
+    expect(cliente.sentencias).toContain('COMMIT');
+  });
+
   it('verificar devuelve 200 con el conflicto y no guarda nada', async () => {
     const cliente = crearCliente({ conflictos: [CONFLICTO] });
     const res = await request(app).post('/api/admin/programaciones/verificar').set(admin()).send(VALIDA);
@@ -410,6 +443,22 @@ describe('Editar, cancelar y desactivar (RF-19)', () => {
     const res = await request(app).patch('/api/admin/programaciones/9').set(admin()).send({ ruta_id: 2 });
     expect(res.status).toBe(200);
     expect(cliente.query.mock.calls.some(([s]) => s.includes('fn_conflictos_programacion'))).toBe(false);
+  });
+
+  it('si cambian las fechas revisa también el vehículo aunque no cambie (RF-20)', async () => {
+    crearCliente({ actual: ACTUAL, vehiculo: { id: 3, placa: 'TUR103', estado: 'fuera_de_servicio', activo: true } });
+    const res = await request(app)
+      .patch('/api/admin/programaciones/9')
+      .set(admin())
+      .send({ fecha_fin: '2027-06-30', dias_semana: [1, 2, 3, 4, 5, 6, 7] });
+    expect(res.status).toBe(422);
+    expect(res.body.campo).toBe('vehiculo_id');
+  });
+
+  it('si solo cambia la ruta no revisa el vehículo que no cambió', async () => {
+    crearCliente({ actual: ACTUAL, vehiculo: { id: 3, placa: 'TUR103', estado: 'fuera_de_servicio', activo: true } });
+    const res = await request(app).patch('/api/admin/programaciones/9').set(admin()).send({ ruta_id: 2 });
+    expect(res.status).toBe(200);
   });
 
   it('revisa las fechas combinadas con lo guardado', async () => {

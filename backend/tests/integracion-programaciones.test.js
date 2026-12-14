@@ -88,7 +88,12 @@ describe.skipIf(!cadena)('Turnos y programaciones contra PostgreSQL real (ECO-24
 
   afterAll(async () => {
     if (!pool) return;
-    if (ids.programaciones.length) await pool.query('DELETE FROM programaciones WHERE id = ANY($1)', [ids.programaciones]);
+    // Borra todo lo programado con los vehículos y conductores de la prueba, aunque un caso fallara
+    // antes de anotar su id (si quedara alguna, no se podrían borrar los vehículos por la clave foránea).
+    await pool.query('DELETE FROM programaciones WHERE vehiculo_id = ANY($1) OR conductor_id = ANY($2)', [
+      Object.values(ids.vehiculos),
+      Object.values(ids.conductores),
+    ]);
     if (ids.turnos.length) await pool.query('DELETE FROM turnos WHERE id = ANY($1)', [ids.turnos]);
     await pool.query('DELETE FROM rutas WHERE id = ANY($1)', [Object.values(ids.rutas)]);
     await pool.query('DELETE FROM vehiculos WHERE id = ANY($1)', [Object.values(ids.vehiculos)]);
