@@ -1,11 +1,20 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { login as apiLogin } from '../api/endpoints.js';
 import { registrarCiudadano } from '../api/cuenta.js';
-import { clearSession, getToken, getUser, saveSession, purgeTemporarySession } from './storage.js';
+import {
+  clearSession,
+  getToken,
+  getUser,
+  saveSession,
+  purgeExpiredSession,
+  purgeTemporarySession,
+  venceEn,
+} from './storage.js';
 
 const AuthContext = createContext(null);
 
 purgeTemporarySession();
+purgeExpiredSession();
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => getToken());
@@ -43,6 +52,16 @@ export function AuthProvider({ children }) {
     setToken(null);
     setUser(null);
   }, []);
+
+  // Cuando el token vence se cierra la sesión: así el ciudadano no queda "con sesión" en pantalla
+  // mientras el backend responde 401 a todo, y las rutas protegidas lo mandan a ingresar de nuevo.
+  useEffect(() => {
+    const vence = token ? venceEn(token) : null;
+    if (vence === null) return undefined;
+    const espera = Math.min(Math.max(vence - Date.now(), 0), 2147483647);
+    const temporizador = setTimeout(logout, espera);
+    return () => clearTimeout(temporizador);
+  }, [token, logout]);
 
   const value = useMemo(
     () => ({

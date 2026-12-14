@@ -4,8 +4,10 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 import Avatar from './Avatar.jsx';
 import AvisoCorreo from './AvisoCorreo.jsx';
 // Logos con fondo transparente (los mismos del login administrativo)
-import escudo from '../../assets/escudo-buenaventura.png';
-import logoBma from '../../assets/logo-bma.png';
+// Versiones pequeñas (88 px de alto) de los logos: se muestran a 32-44 px y las originales pesan 1,7 MB.
+import logoEcoRuta from '../../assets/ciudadano/logo-ecoruta-88.png';
+import escudo from '../../assets/ciudadano/escudo-buenaventura-88.png';
+import logoBma from '../../assets/ciudadano/logo-bma-88.png';
 import '../../pages/ciudadano/ciudadano.css';
 
 const MENU = [
@@ -137,7 +139,7 @@ export default function LayoutCiudadano() {
       <header className="cz-header">
         <div className="cz-wrap cz-nav">
           <Link to="/" className="cz-brand" aria-label="EcoRuta, ir al inicio">
-            <img src="/img/logo-ecoruta.png" alt="EcoRuta" />
+            <img src={logoEcoRuta} alt="EcoRuta" />
             <img src={escudo} alt="Escudo de Buenaventura" />
           </Link>
           <div className="cz-links">
@@ -168,7 +170,7 @@ export default function LayoutCiudadano() {
           <div className="cz-scrim" onClick={() => setMenuAbierto(false)} />
           <aside id="cz-menu-lateral" className="cz-drawer" aria-label="Menú">
             <div className="cz-drawer__top">
-              <img src="/img/logo-ecoruta.png" alt="EcoRuta" style={{ height: 34 }} />
+              <img src={logoEcoRuta} alt="EcoRuta" style={{ height: 34 }} />
               <button type="button" className="cz-menu-btn" aria-label="Cerrar menú" onClick={() => setMenuAbierto(false)} autoFocus>
                 ✕
               </button>

@@ -43,7 +43,7 @@ export const detalle = responder(async (req, res) => {
   return res.status(200).json({ datos });
 });
 
-/** GET /api/denuncias/:id/foto -> la imagen tal cual, con caché de un día */
+/** GET /api/denuncias/:id/foto -> la imagen tal cual, con caché privada de 5 minutos */
 export const foto = responder(async (req, res) => {
   const f = await obtenerFoto(req.parametros.id);
   if (!f) {
@@ -51,7 +51,8 @@ export const foto = responder(async (req, res) => {
   }
   res.set({
     'Content-Type': f.tipo_mime,
-    'Cache-Control': 'public, max-age=86400',
+    // Privada y corta: si el administrador oculta la denuncia, la foto deja de verse en pocos minutos.
+    'Cache-Control': 'private, max-age=300',
     'X-Content-Type-Options': 'nosniff',
   });
   return res.status(200).send(f.datos);

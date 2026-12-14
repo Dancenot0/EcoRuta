@@ -11,6 +11,7 @@ export const crearLimitador = ({
   max = Number(process.env.LIMITE_INTENTOS) || 10,
   ventanaMs = QUINCE_MINUTOS,
   omitirEnPruebas = true,
+  omitirExitosos = false,
 } = {}) =>
   rateLimit({
     windowMs: ventanaMs,
@@ -18,6 +19,9 @@ export const crearLimitador = ({
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     skip: () => omitirEnPruebas && Boolean(process.env.VITEST),
+    // En el login solo cuentan los intentos fallidos: en Buenaventura muchas personas salen a internet
+    // con la misma IP (datos móviles, wifi de la universidad) y los ingresos correctos no deben bloquearlas.
+    skipSuccessfulRequests: omitirExitosos,
     handler: (req, res) =>
       res.status(429).json({
         error: 'Demasiados intentos',
@@ -25,8 +29,11 @@ export const crearLimitador = ({
       }),
   });
 
-// 10 intentos cada 15 minutos por IP (configurable con LIMITE_INTENTOS)
-export const limiteLogin = crearLimitador();
+// 10 intentos cada 15 minutos por IP (configurable con LIMITE_INTENTOS).
+// Cada ruta tiene su propio contador: confirmar el correo no gasta los intentos de iniciar sesión.
+export const limiteLogin = crearLimitador({ omitirExitosos: true });
 export const limiteRegistro = crearLimitador();
+export const limiteVerificarCorreo = crearLimitador({ omitirExitosos: true });
+export const limiteRestablecer = crearLimitador({ omitirExitosos: true });
 // Correos que se envían a pedido (olvidé mi contraseña, reenviar confirmación): 5 por hora por IP
 export const limiteCorreos = crearLimitador({ max: 5, ventanaMs: 60 * 60 * 1000 });

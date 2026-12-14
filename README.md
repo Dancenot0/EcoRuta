@@ -106,14 +106,15 @@ Todo desde `backend/`:
 
 ```bash
 npm install
-npm run migrate up      # crea las tablas, vistas y funciones (18 migraciones)
+npm run migrate up      # crea las tablas, vistas y funciones (19 migraciones)
 npm run seed            # carga la geografía y los datos de prueba
 npm run crear-admin     # crea o actualiza el administrador del .env
 ```
 
 Cada comando termina con `Migrations complete!`, `Datos de prueba listos.` y `Administrador listo: <correo>`.
 
-Para volver a cargar los datos de prueba sobre una base que ya los tiene: `npm run seed -- --reset` (no borra el administrador).
+Para volver a cargar los datos de prueba sobre una base que ya los tiene: `npm run seed -- --reset` (no borra el administrador
+ni las cuentas de ciudadanos; sí borra denuncias, publicaciones y jornadas).
 
 ### 6. Iniciar el backend y probarlo
 
@@ -178,21 +179,22 @@ Al registrarse, el ciudadano recibe un correo con un enlace para **confirmar su 
 - **Neon solo guarda los datos**: la migración `019_verificacion-correo` agrega `usuarios.correo_verificado_en` (las cuentas que ya existían quedan confirmadas) y la tabla `tokens_cuenta`. En la tabla se guarda solo el hash SHA-256 de cada enlace; los enlaces son de un solo uso, el de confirmación vence en 24 horas y el de contraseña en 1 hora, y pedir uno nuevo anula el anterior.
 - **Proveedor de correo (desplegado): Brevo por su API HTTP.** El plan gratis permite 300 correos al día. Se pone `BREVO_API_KEY` y `CORREO_REMITENTE` (un remitente validado en Brevo) en las variables de entorno del **backend**, no en Vercel ni en Netlify, que solo sirven el frontend. Se usa la API y no SMTP porque los servicios gratis de Render bloquean los puertos SMTP 465 y 587.
 - **En local también sirve SMTP** (con `nodemailer`), por ejemplo Gmail con una *contraseña de aplicación*: variables `SMTP_*` en `backend/.env`. Si están las dos opciones, se usa la API de Brevo.
-- `URL_PUBLICA_FRONTEND` es la dirección del frontend (la de Vercel o Netlify) que va dentro de los enlaces, y esa misma dirección va en `FRONTEND_URL` para el CORS. Los enlaces abren rutas como `/verificar-correo` directamente; para que no den 404, el frontend trae `public/_redirects` (Netlify) y `vercel.json` (Vercel).
+- `URL_PUBLICA_FRONTEND` es la dirección del frontend (la de Vercel o Netlify) que va dentro de los enlaces, y esa misma dirección va en `FRONTEND_URL` para el CORS. Los enlaces abren rutas como `/verificar-correo` directamente; para que no den 404, el frontend trae `public/_redirects` y el `netlify.toml` de la raíz (Netlify).
 - **Sin `BREVO_API_KEY` ni `SMTP_HOST`** (desarrollo) no se envía nada: el texto del correo, con el enlace, se imprime en la consola del backend para poder probar el flujo.
 - Las claves van solo en `backend/.env` y en el panel del proveedor; nunca en el repositorio.
 - Rutas: `POST /api/auth/verificar-correo`, `POST /api/auth/reenviar-verificacion` (con sesión), `POST /api/auth/olvide-contrasena` y `POST /api/auth/restablecer-contrasena`. Las dos que envían correo tienen un límite de 5 por hora; `olvide-contrasena` responde lo mismo exista o no el correo.
 
 ### Cuentas de prueba (solo desarrollo)
 
-El seed `database/seeds/003_participacion_demo.sql` crea dos ciudadanos de prueba, 6 denuncias en barrios reales, 4 publicaciones con comentarios y 2 jornadas:
+El seed `database/seeds/demo/003_participacion_demo.sql` crea dos ciudadanos de prueba, 6 denuncias en barrios reales, 4 publicaciones con comentarios y 2 jornadas.
+**No se carga con `npm run seed`**: hay que pedirlo con `npm run seed -- --demo`, para que nunca quede por accidente en la base de producción:
 
 | Correo | Contraseña |
 |---|---|
 | `carlos.demo@ecoruta.co` | `Ciudadano123` |
 | `maria.demo@ecoruta.co` | `Ciudadano123` |
 
-**No cargar este seed en producción** (o desactivar esas dos cuentas desde `/admin/participacion` → Ciudadanos).
+**No usar `--demo` en producción**: la contraseña está publicada aquí. Si se cargó por error, desactivar esas dos cuentas desde `/admin/participacion` → Ciudadanos.
 
 ## Cómo correr las pruebas
 

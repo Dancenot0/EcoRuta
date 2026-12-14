@@ -75,7 +75,11 @@ export const olvideContrasena = async (req, res, next) => {
     if (rows[0]) {
       const token = await crearToken(rows[0].id, 'restablecer');
       const enlace = `${urlFrontend()}/restablecer-contrasena?token=${token}`;
-      await enviarCorreo({ para: rows[0].correo, ...correoRestablecer({ nombre: rows[0].nombre, enlace }) });
+      // No se espera el envío: si se esperara, la respuesta tardaría más cuando la cuenta existe y por el
+      // tiempo se sabría qué correos están registrados.
+      enviarCorreo({ para: rows[0].correo, ...correoRestablecer({ nombre: rows[0].nombre, enlace }) }).catch((error) =>
+        console.error('No se pudo enviar el correo para restablecer la contraseña:', error.message)
+      );
     }
     return res.status(200).json({
       mensaje:

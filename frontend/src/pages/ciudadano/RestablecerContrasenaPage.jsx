@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { restablecerContrasena } from '../../api/cuenta.js';
 import useTitulo from '../../components/ciudadano/useTitulo.js';
@@ -12,8 +12,13 @@ import './acceso.css';
 /** /restablecer-contrasena?token=... — se abre desde el enlace del correo "Restablece tu contraseña". */
 export default function RestablecerContrasenaPage() {
   useTitulo('Nueva contraseña');
-  const [params] = useSearchParams();
-  const token = params.get('token') || '';
+  const [params, setParams] = useSearchParams();
+  // Se guarda el token y se quita de la barra de direcciones: así no queda en el historial de un
+  // computador compartido, donde otra persona podría volver a abrir el enlace.
+  const [token] = useState(() => params.get('token') || '');
+  useEffect(() => {
+    if (params.has('token')) setParams({}, { replace: true });
+  }, [params, setParams]);
   const [f, setF] = useState({ nueva: '', confirmacion: '' });
   const [ver, setVer] = useState(false);
   const [errores, setErrores] = useState({});

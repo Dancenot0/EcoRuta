@@ -137,6 +137,7 @@ describe('Seguridad: un ciudadano no entra al panel administrativo', () => {
     ['get', '/api/admin/vehiculos'],
     ['get', '/api/admin/conductores'],
     ['get', '/api/admin/barrios'],
+    ['get', '/api/admin/barrios/1/puntos'],
     ['post', '/api/admin/rutas'],
     ['get', '/api/admin/participacion/denuncias'],
     ['patch', '/api/admin/participacion/denuncias/1'],
@@ -245,6 +246,20 @@ describe('Límite de intentos (express-rate-limit)', () => {
     const bloqueado = await request(mini).post('/login');
     expect(bloqueado.status).toBe(429);
     expect(bloqueado.body.mensaje).toMatch(/demasiados intentos/i);
+  });
+
+  it('con omitirExitosos solo cuentan los intentos fallidos', async () => {
+    const mini = express();
+    mini.post('/login/:resultado', crearLimitador({ max: 2, omitirEnPruebas: false, omitirExitosos: true }), (req, res) =>
+      res.status(req.params.resultado === 'bien' ? 200 : 401).json({})
+    );
+
+    for (let i = 0; i < 5; i += 1) {
+      expect((await request(mini).post('/login/bien')).status).toBe(200);
+    }
+    expect((await request(mini).post('/login/mal')).status).toBe(401);
+    expect((await request(mini).post('/login/mal')).status).toBe(401);
+    expect((await request(mini).post('/login/mal')).status).toBe(429);
   });
 });
 

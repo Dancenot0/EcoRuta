@@ -10,8 +10,13 @@ import './acceso.css';
 /** /verificar-correo?token=... — se abre desde el enlace del correo de confirmación. */
 export default function VerificarCorreoPage() {
   useTitulo('Confirmar correo');
-  const [params] = useSearchParams();
-  const token = params.get('token') || '';
+  const [params, setParams] = useSearchParams();
+  // Se guarda el token y se quita de la barra de direcciones: así no queda en el historial de un
+  // computador compartido, donde otra persona podría volver a abrir el enlace.
+  const [token] = useState(() => params.get('token') || '');
+  useEffect(() => {
+    if (params.has('token')) setParams({}, { replace: true });
+  }, [params, setParams]);
   const { esCiudadano } = useAuth();
   const [estado, setEstado] = useState(token ? { tipo: 'cargando' } : { tipo: 'error', mensaje: 'El enlace está incompleto. Ábrelo de nuevo desde el correo.' });
   // El enlace es de un solo uso: se envía una sola vez aunque React monte el efecto dos veces en desarrollo

@@ -6,7 +6,7 @@
 --   maria.demo@ecoruta.co   (Maria Angulo, Kennedy)
 --
 -- Es idempotente: borra lo que creo antes (de estas dos cuentas) y lo vuelve a crear.
--- Se ejecuta con `npm run seed` despues de 000, 001 y 002. Las cuentas quedan con el correo confirmado
+-- Solo se carga con `npm run seed -- --demo` (despues de 000, 001 y 002). Las cuentas quedan con el correo confirmado
 -- (necesita la migracion 019).
 
 -- 1. Ciudadanos de prueba (rol explicito: el valor por defecto de la tabla es 'admin')
