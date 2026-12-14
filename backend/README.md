@@ -269,7 +269,8 @@ Cuerpo de `POST` (en `PATCH` todos son opcionales, pero al menos uno):
 
 Módulos `backend/src/modules/turnos/` y `backend/src/modules/programaciones/` sobre las tablas
 `turnos`, `programaciones` y `programacion_dias` (migraciones 8, 9 y 10) y la función
-`fn_conflictos_programacion` (migración 13). No agregan migraciones. Cumplen RF-18 a RF-21.
+`fn_conflictos_programacion` (migración 13). No agregan migraciones. Cumplen RF-18 a RF-21, con la
+limitación de los turnos que cruzan la medianoche que se explica al final.
 Todas las rutas piden `Bearer` + rol `admin` (401 sin token, 403 si no es admin).
 
 **Turnos (RF-18)**
@@ -318,7 +319,8 @@ Todas las rutas piden `Bearer` + rol `admin` (401 sin token, 403 si no es admin)
 - **Datos (400):** fechas reales `AAAA-MM-DD` (rechaza `2026-02-30`), `fecha_fin` no anterior a
   `fecha_inicio`, rango de máximo 366 días, `dias_semana` del 1 (lunes) al 7 (domingo) sin
   repetidos, y al menos uno de esos días debe caer dentro del rango (si no, la programación nunca
-  se ejecutaría). Un identificador que no existe responde 400 con el `campo`.
+  se ejecutaría). Las fechas van del año 2000 al 2100 y los identificadores hasta 2147483647
+  (el máximo de un `INTEGER`). Un identificador que no existe responde 400 con el `campo`.
 - **Transacción:** la programación y sus días se guardan en una sola transacción de `pg`
   (`BEGIN` … `COMMIT`, `ROLLBACK` si algo falla), así nunca queda una programación sin días.
   El vehículo y el conductor se bloquean con `FOR UPDATE` hasta el `COMMIT`: si dos personas
@@ -328,16 +330,22 @@ Todas las rutas piden `Bearer` + rol `admin` (401 sin token, 403 si no es admin)
   permite); conductor inactivo; ruta suspendida o sin trazado; turno desactivado.
 - **Conflictos (RF-21) → 409** `Conflicto de programación`. Hay conflicto si otra programación
   `programada` del mismo vehículo o del mismo conductor se cruza en fechas
-  (`fecha_inicio <= fin AND fecha_fin >= inicio`), en al menos un día de la semana y en el horario
-  del turno. La respuesta trae un mensaje claro y la lista `conflictos` con la programación que
+  (`fecha_inicio <= fin AND fecha_fin >= inicio`), en al menos un día de la semana **que caiga
+  dentro de las fechas que comparten** y en el horario del turno. Por ejemplo, los lunes del 1 al 16
+  y los lunes del 15 al 31 no chocan: solo comparten el martes 15 y el miércoles 16. La respuesta trae un mensaje claro y la lista `conflictos` con la programación que
   choca, `dias_en_comun`, `cruce_desde` y `cruce_hasta`:
   `"El vehículo TUR101 ya está programado en la ruta "Ruta 1 · Centro" (turno Mañana, 06:00 a 14:00) del 2026-12-01 al 2026-12-31. Se cruzan los lunes entre 2026-12-14 y 2026-12-20."`
-- **Editar:** solo revisa RF-20 sobre lo que cambia y vuelve a buscar conflictos (ignorando la
-  misma programación) si cambian el vehículo, el conductor, el turno, las fechas o los días. Una
+- **Editar:** revisa RF-20 sobre lo que cambia; si cambian las fechas o los días revisa los cuatro
+  recursos, porque se programan servicios nuevos (un camión que pasó a fuera de servicio no se puede
+  alargar). Vuelve a buscar conflictos (ignorando la misma programación) si cambian el vehículo, el conductor, el turno, las fechas o los días. Una
   programación `cancelada` o `inactiva` no se edita (409); primero se vuelve a `programada`, y eso
   repite RF-20 y RF-21.
-- **Limitación conocida (de `fn_conflictos_programacion`):** un turno nocturno se compara solo
-  contra el mismo día de la semana. Con los turnos de ejemplo (Mañana, Tarde, Noche) no ocurre.
+- **Limitación conocida (de `fn_conflictos_programacion`):** un turno que cruza la medianoche se
+  compara solo contra el mismo día de la semana. Ejemplo: un camión en turno Noche (22:00 a 06:00)
+  los lunes sigue trabajando el martes hasta las 06:00, pero la función no lo compara con un turno
+  del martes de 04:00 a 10:00, así que lo deja programar. Con los turnos de ejemplo (Mañana, Tarde,
+  Noche) no ocurre, porque ninguno empieza antes de las 06:00. Corregirlo necesita una migración
+  nueva que reemplace la función (la 13 ya está en `main` y no se edita).
 - Colección de Thunder Client: `thunder-collection_ecoruta_programaciones.json` (32 peticiones, con
   cada caso de rechazo). Los identificadores de las peticiones corresponden a una base recién
   cargada con `npm run seed`.
@@ -367,7 +375,7 @@ resultados y evidencia: [`../docs/pruebas.md`](../docs/pruebas.md).
 | `tests/vehiculos.test.js` | API de vehículos (ECO-8), 62 pruebas |
 | `tests/conductores.test.js` | API de conductores (ECO-9), 56 pruebas |
 | `tests/integracion-entrega2.test.js` | Vehículos y conductores contra la base real (RNF-16), 11 pruebas |
-| `tests/programaciones.test.js` | Turnos y programaciones (ECO-24): RF-20, conflictos y transacción, 67 pruebas |
+| `tests/programaciones.test.js` | Turnos y programaciones (ECO-24): RF-20, conflictos y transacción, 71 pruebas |
 | `tests/integracion-programaciones.test.js` | Turnos y programaciones contra la base real (ECO-24), 11 pruebas |
 
 ### Manuales
