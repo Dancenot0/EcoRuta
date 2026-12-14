@@ -56,7 +56,7 @@ npm run dev
 # Iniciar en producción
 npm start
 
-# Ejecutar pruebas automatizadas (185 en total: 172 activas y 13 de integración omitidas sin base)
+# Ejecutar pruebas automatizadas (sin base de datos; ver la sección 4)
 npm test
 
 # Crear o actualizar el administrador inicial (RF-05)
@@ -359,8 +359,22 @@ Todas las rutas piden `Bearer` + rol `admin` (401 sin token, 403 si no es admin)
 ```bash
 cd backend
 npm install
-npm test            # 172 aprobadas sin base; no necesita base de datos
-npm run test:watch  # modo interactivo
+npm test                                          # toda la suite, sin base de datos
+npx vitest run tests/flujos-principales.test.js   # solo los flujos de punta a punta (ECO-29)
+npm run test:watch                                # modo interactivo: vuelve a correr al guardar
+```
+
+Resultado esperado con los PR #33, #36 y #40 integrados: **504 aprobadas y 41 omitidas** (las omitidas son
+las de integración, que necesitan base). Si alguna falla, Vitest muestra el nombre de la prueba, lo
+esperado y lo recibido.
+
+Para correr también las de integración contra PostgreSQL real (base local o la rama `test` de Neon, con
+las migraciones aplicadas; nunca la de producción):
+
+```powershell
+$env:TEST_DATABASE_URL="postgresql://usuario:clave@host/ecoruta_test?sslmode=require"
+npm test
+Remove-Item Env:TEST_DATABASE_URL
 ```
 
 La capa `pg` se simula con `vi.mock`. Si se define `TEST_DATABASE_URL` con un PostgreSQL alcanzable
@@ -377,6 +391,11 @@ resultados y evidencia: [`../docs/pruebas.md`](../docs/pruebas.md).
 | `tests/integracion-entrega2.test.js` | Vehículos y conductores contra la base real (RNF-16), 11 pruebas |
 | `tests/programaciones.test.js` | Turnos y programaciones (ECO-24): RF-20, conflictos y transacción, 71 pruebas |
 | `tests/integracion-programaciones.test.js` | Turnos y programaciones contra la base real (ECO-24), 11 pruebas |
+| `tests/flujos-principales.test.js` | Flujos de punta a punta (ECO-29): login, vehículos, conductores, rutas y programación con sus rechazos y conflictos, 36 pruebas. Usa la base simulada en memoria `tests/apoyo/baseSimulada.js` |
+
+Datos de prueba para la demostración: `npm run seed -- --reset` en una base de desarrollo, o
+`npm run seed -- --solo=004` para agregar solo `database/seeds/004_programaciones_ejemplo.sql` a una base
+que ya tiene los datos (no borra nada). Detalle en [`../docs/pruebas.md`](../docs/pruebas.md#8-entrega-4-eco-29--flujos-principales).
 
 ### Manuales
 
