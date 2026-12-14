@@ -3,6 +3,8 @@
 //       npm run seed -- --reset        -> vacia las tablas de datos (no usuarios) y vuelve a cargar
 //       npm run seed -- --demo         -> ademas carga database/seeds/demo (ciudadanos de prueba con
 //                                         contrasena conocida: SOLO en tu computador, nunca en Neon de produccion)
+//       npm run seed -- --solo=004     -> carga solo los archivos cuyo nombre contiene "004", sin tocar
+//                                         lo demas (sirve para agregar un archivo nuevo a una base ya cargada)
 import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +14,13 @@ import pg from 'pg';
 const carpeta = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../database/seeds');
 const reiniciar = process.argv.includes('--reset');
 const conDemo = process.argv.includes('--demo');
+const solo = process.argv.find((arg) => arg.startsWith('--solo='))?.slice('--solo='.length) || null;
+
+// --reset vacia todo: si despues solo se cargara un archivo, la base quedaria a medias.
+if (reiniciar && solo) {
+  console.error('No se puede usar --reset junto con --solo: --reset vacia todas las tablas de datos.');
+  process.exit(1);
+}
 
 if (!process.env.DATABASE_URL) {
   console.error('Falta DATABASE_URL. Copia .env.example como backend/.env y pega la cadena de Neon (rama dev).');
@@ -28,7 +37,13 @@ const cliente = new pg.Client({
 const sqlDe = (dir) =>
   fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().map((f) => path.join(dir, f));
 // Los datos de demostracion van aparte (carpeta demo/) y solo se cargan con --demo.
-const archivos = [...sqlDe(carpeta), ...(conDemo ? sqlDe(path.join(carpeta, 'demo')) : [])];
+const archivos = [...sqlDe(carpeta), ...(conDemo ? sqlDe(path.join(carpeta, 'demo')) : [])].filter(
+  (archivo) => !solo || path.basename(archivo).includes(solo)
+);
+if (solo && archivos.length === 0) {
+  console.error(`Ningun archivo de database/seeds contiene "${solo}" en su nombre.`);
+  process.exit(1);
+}
 
 try {
   await cliente.connect();
