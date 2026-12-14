@@ -53,9 +53,20 @@ export const fechaSchema = (campo) =>
     .refine((valor) => {
       const fecha = new Date(`${valor}T00:00:00Z`);
       return !Number.isNaN(fecha.getTime()) && fecha.toISOString().slice(0, 10) === valor;
-    }, `La ${campo} no es una fecha válida.`);
+    }, `La ${campo} no es una fecha válida.`)
+    // PostgreSQL no tiene año 0 (0000-01-01 terminaría en un error 500): se acepta del 2000 al 2100.
+    .refine(
+      (valor) => valor >= '2000-01-01' && valor <= '2100-12-31',
+      `La ${campo} debe estar entre el año 2000 y el 2100.`
+    );
 
-const idSchema = (nombre) => enteroPositivo(`El identificador ${nombre} debe ser un número entero positivo.`);
+// Los id de la base son INTEGER: un número mayor que 2147483647 daría un error 500 en vez de un 400.
+export const MAX_ID = 2147483647;
+const idSchema = (nombre) =>
+  enteroPositivo(`El identificador ${nombre} debe ser un número entero positivo.`).refine(
+    (valor) => valor <= MAX_ID,
+    `El identificador ${nombre} es demasiado grande.`
+  );
 
 /**
  * Días de la semana: lista de números del 1 (lunes) al 7 (domingo), sin repetidos.

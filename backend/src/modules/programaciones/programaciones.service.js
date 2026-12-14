@@ -1,5 +1,5 @@
 import pool, { query } from '../../config/db.js';
-import { nombrarDias, revisarFechasYDias } from './programaciones.schema.js';
+import { algunDiaEnRango, nombrarDias, revisarFechasYDias } from './programaciones.schema.js';
 
 /**
  * Error para casos de negocio que el controlador convierte en respuesta HTTP.
@@ -102,12 +102,13 @@ const revisarRecursos = async (cliente, ids, { bloquear = false, revisar = ['rut
   const bloqueo = bloquear ? 'FOR UPDATE' : '';
   const compartido = bloquear ? 'FOR SHARE' : '';
 
-  const [ruta, vehiculo, conductor, turno] = await Promise.all([
-    cliente.query(`SELECT id, nombre, estado, (trazado IS NOT NULL) AS tiene_trazado FROM rutas WHERE id = $1 ${compartido}`, [ids.ruta_id]),
-    cliente.query(`SELECT id, placa, estado, activo FROM vehiculos WHERE id = $1 ${bloqueo}`, [ids.vehiculo_id]),
-    cliente.query(`SELECT id, nombres || ' ' || apellidos AS nombre, estado FROM conductores WHERE id = $1 ${bloqueo}`, [ids.conductor_id]),
-    cliente.query(`SELECT id, nombre, activo FROM turnos WHERE id = $1 ${compartido}`, [ids.turno_id]),
-  ]).then((resultados) => resultados.map((r) => r.rows[0] || null));
+  // Una consulta tras otra: un mismo cliente de pg no puede ejecutar dos a la vez (pg 9 lo prohíbe) y
+  // el orden fijo (ruta, vehículo, conductor, turno) evita bloqueos cruzados entre dos transacciones.
+  const primera = async (sql, valores) => (await cliente.query(sql, valores)).rows[0] || null;
+  const ruta = await primera(`SELECT id, nombre, estado, (trazado IS NOT NULL) AS tiene_trazado FROM rutas WHERE id = $1 ${compartido}`, [ids.ruta_id]);
+  const vehiculo = await primera(`SELECT id, placa, estado, activo FROM vehiculos WHERE id = $1 ${bloqueo}`, [ids.vehiculo_id]);
+  const conductor = await primera(`SELECT id, nombres || ' ' || apellidos AS nombre, estado FROM conductores WHERE id = $1 ${bloqueo}`, [ids.conductor_id]);
+  const turno = await primera(`SELECT id, nombre, activo FROM turnos WHERE id = $1 ${compartido}`, [ids.turno_id]);
 
   const recursos = { ruta, vehiculo, conductor, turno };
   const inexistentes = [];
@@ -180,17 +181,24 @@ const buscarConflictos = async (cliente, datos, ignorarId = null) => {
     [datos.vehiculo_id, datos.conductor_id, datos.turno_id, datos.fecha_inicio, datos.fecha_fin, datos.dias_semana, ignorarId]
   );
 
-  return rows.map((fila) => {
-    const { id, ...resto } = fila;
-    const conflicto = {
-      ...resto,
-      programacion_id: id,
-      dias_en_comun: fila.dias_semana.filter((dia) => datos.dias_semana.includes(dia)),
-      cruce_desde: fila.fecha_inicio > datos.fecha_inicio ? fila.fecha_inicio : datos.fecha_inicio,
-      cruce_hasta: fila.fecha_fin < datos.fecha_fin ? fila.fecha_fin : datos.fecha_fin,
-    };
-    return { ...conflicto, mensaje: textoConflicto(conflicto) };
-  });
+  return (
+    rows
+      .map((fila) => {
+        const { id, ...resto } = fila;
+        return {
+          ...resto,
+          programacion_id: id,
+          dias_en_comun: fila.dias_semana.filter((dia) => datos.dias_semana.includes(dia)),
+          cruce_desde: fila.fecha_inicio > datos.fecha_inicio ? fila.fecha_inicio : datos.fecha_inicio,
+          cruce_hasta: fila.fecha_fin < datos.fecha_fin ? fila.fecha_fin : datos.fecha_fin,
+        };
+      })
+      // La función de la base solo mira que los rangos se toquen y que haya un día de la semana en común.
+      // Si ese día no cae entre las fechas que comparten (por ejemplo, las dos tienen los lunes pero solo
+      // se cruzan un martes y un miércoles), no hay conflicto real.
+      .filter((c) => algunDiaEnRango(c.cruce_desde, c.cruce_hasta, c.dias_en_comun))
+      .map((conflicto) => ({ ...conflicto, mensaje: textoConflicto(conflicto) }))
+  );
 };
 
 const exigirSinConflictos = (conflictos) => {
@@ -241,12 +249,13 @@ const cargarParaCambio = async (cliente, id) => {
 
 const RECURSO_POR_CAMPO = { ruta_id: 'ruta', vehiculo_id: 'vehiculo', conductor_id: 'conductor', turno_id: 'turno' };
 const CAMPOS_QUE_CRUZAN = ['vehiculo_id', 'conductor_id', 'turno_id', 'fecha_inicio', 'fecha_fin', 'dias_semana'];
+const CAMPOS_DE_CALENDARIO = ['fecha_inicio', 'fecha_fin', 'dias_semana'];
 
 const igual = (a, b) => (Array.isArray(a) ? JSON.stringify(a) === JSON.stringify(b) : a === b);
 
 /**
- * Edita una programación vigente (RF-19). Solo valida RF-20 sobre lo que cambia y vuelve a
- * revisar conflictos si cambian el vehículo, el conductor, el turno, las fechas o los días.
+ * Edita una programación vigente (RF-19). Valida RF-20 sobre lo que cambia (los cuatro recursos si cambian
+ * las fechas o los días) y vuelve a revisar conflictos si cambian el vehículo, el conductor, el turno, las fechas o los días.
  * Devuelve null si no existe.
  */
 export const actualizarProgramacion = async (id, cambios) =>
@@ -273,7 +282,12 @@ export const actualizarProgramacion = async (id, cambios) =>
     const problema = revisarFechasYDias(final);
     if (problema) throw new ErrorProgramacion('DATOS_INVALIDOS', problema.mensaje, { campo: problema.campo });
 
-    const revisar = cambiados.map((campo) => RECURSO_POR_CAMPO[campo]).filter(Boolean);
+    // Si cambian las fechas o los días se programan servicios nuevos: se revisan los cuatro recursos,
+    // igual que al crear. Si no, solo los que cambian (RF-20).
+    const cambiaCalendario = cambiados.some((campo) => CAMPOS_DE_CALENDARIO.includes(campo));
+    const revisar = cambiaCalendario
+      ? undefined
+      : cambiados.map((campo) => RECURSO_POR_CAMPO[campo]).filter(Boolean);
     exigirRecursosValidos(await revisarRecursos(cliente, final, { bloquear: true, revisar }));
 
     if (cambiados.some((campo) => CAMPOS_QUE_CRUZAN.includes(campo))) {

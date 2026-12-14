@@ -41,7 +41,10 @@ const MENSAJE_HORAS_IGUALES =
   'La hora de inicio y la hora de finalización no pueden ser iguales. Un turno nocturno puede cruzar la medianoche (por ejemplo 22:00 a 06:00).';
 
 export const idTurnoParamSchema = z.object({
-  id: enteroPositivo('El identificador del turno debe ser un número entero positivo.'),
+  id: enteroPositivo('El identificador del turno debe ser un número entero positivo.').refine(
+    (valor) => valor <= 2147483647,
+    'El identificador del turno es demasiado grande.'
+  ),
 });
 
 export const listarTurnosQuerySchema = z.object({
