@@ -14,6 +14,7 @@ import vehiculosRoutes from '../modules/vehiculos/vehiculos.routes.js';
 import barriosRoutes from '../modules/barrios/barrios.routes.js';
 import rutasRoutes from '../modules/rutas/rutas.routes.js';
 import puntosRoutes from '../modules/puntos/puntos.routes.js';
+import participacionRoutes from '../modules/participacion/participacion.routes.js';
 
 const router = Router();
 
@@ -58,5 +59,8 @@ router.use('/vehiculos', vehiculosRoutes);
 router.use('/barrios/:id/puntos', puntosRoutes);
 router.use('/barrios', barriosRoutes);
 router.use('/rutas', rutasRoutes);
+
+// Panel ciudadano: moderación de denuncias, foro, jornadas y cuentas de ciudadano
+router.use('/participacion', participacionRoutes);
 
 export default router;
