@@ -126,8 +126,13 @@ erDiagram
 | 13 | `…013_vistas-y-funciones` | Vistas del dashboard y función de conflictos | RF-21 a RF-24 |
 | 14 | `…014_crear-localidades-comunas` | `localidades` (2) y `comunas` (12); `barrios.comuna_id` reemplaza la columna de texto `comuna` | RF-13, RF-31 |
 | 15 | `…015_dashboard-servicios-hoy` | Vista `v_rutas_sector` y funciones `fn_programaciones_en_curso`, `fn_servicios_hoy` y `fn_dashboard_resumen` (hora de `America/Bogota`) | RF-22 a RF-24 |
+| 16 | `…016_usuarios-rol-ciudadano` | Rol `ciudadano`, barrio y aceptación de datos en `usuarios` | Panel ciudadano |
+| 17 | `…017_crear-denuncias` | Denuncias, sus fotos (BYTEA), apoyos e historial | Panel ciudadano |
+| 18 | `…018_crear-comunidad` | Publicaciones, comentarios, jornadas y asistentes | Panel ciudadano |
+| 19 | `…019_verificacion-correo` | `usuarios.correo_verificado_en` y `tokens_cuenta` | Correos de la cuenta |
+| 20 | `…020_fotos-usuarios-conductores` | `usuario_fotos` (foto de perfil de cada cuenta) y `conductor_fotos` (foto de cada conductor): una por dueño, BYTEA de máximo 500 KB, JPG, PNG o WebP | Mi cuenta y conductores |
 
-Todas tienen sección `-- Down Migration`; se probó aplicar las 15, deshacerlas todas y volver a aplicarlas.
+Todas tienen sección `-- Down Migration`; se probó aplicar las 15 primeras, deshacerlas todas y volver a aplicarlas. La 020 se probó aplicar, deshacer y volver a aplicar en una rama de prueba de Neon (14 dic 2026).
 
 ## 4. Reglas que garantiza la base de datos
 
@@ -201,6 +206,8 @@ Las dos sentencias van en una transacción. El mapa lee solo `ultima_posicion`.
 - **El administrador no está en el seed**: se crea con `npm run crear-admin`.
 
 `database/seeds/002_puntos_recoleccion_reales.sql` (real, ECO-37): reemplaza los 5 puntos ficticios de `001_datos_prueba.sql` por **42 puntos de recolección reales** distribuidos en **15 barrios** (empezando por los 8 barrios de las rutas de ejemplo con 3 puntos por barrio). Todas las coordenadas fueron consultadas en OpenStreetMap y validadas dentro de [`frontend/public/geo/zona-urbana.geojson`](../frontend/public/geo/zona-urbana.geojson).
+
+`database/seeds/004_programaciones_ejemplo.sql` (ficticio, ECO-29): 6 programaciones más con los mismos vehículos, conductores, rutas y turnos de `001`, para que el dashboard tenga servicios todos los días de diciembre, la demostración siga en enero de 2027 y se vean los estados programada, cancelada e inactiva. Cumplen RF-20 y RF-21 y se pueden cargar varias veces sin duplicar. En una base que ya tiene los datos: `npm run seed -- --solo=004`. Detalle en [`pruebas.md`](pruebas.md#82-datos-de-prueba).
 
 ### Fuentes de los puntos de recolección reales (`002_puntos_recoleccion_reales.sql`)
 

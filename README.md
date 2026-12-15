@@ -30,7 +30,7 @@ Aplicación web para gestionar y consultar la recolección de basura en Buenaven
 | Capa | Tecnología |
 |------|------------|
 | Frontend | React con HTML y CSS (componentes JSX), Vite y React Router |
-| Estilos | Tailwind CSS o CSS propio (por elegir) |
+| Estilos | CSS propio, un archivo por módulo (`global.css` solo para lo común) |
 | Mapa | Leaflet y React Leaflet, con mapas de OpenStreetMap, centrado en Buenaventura |
 | Backend | Node.js con Express (API REST) |
 | Acceso a datos | pg (node-postgres) y node-pg-migrate para las migraciones |
@@ -51,6 +51,33 @@ database/seeds/       Datos de prueba o script de carga
 docs/evidencia/       Capturas y videos de cada entrega
 .github/              Plantilla de pull request
 ```
+
+## Arquitectura
+
+```
+ Navegador (administrador o ciudadano)
+        │  HTTPS
+        ▼
+ Frontend · React + Vite + Leaflet ── Netlify (https://ecoruta-buenaventura.netlify.app)
+        │  fetch con Authorization: Bearer <token>  (apiFetch en frontend/src/api/client.js)
+        ▼
+ Backend · Node.js + Express 5 ────── Render (https://ecoruta-api-1aju.onrender.com)
+   rutas        /api/auth, /api/admin (autenticar + soloAdmin), /api/publico, /api/posiciones,
+                /api/denuncias, /api/comunidad
+   módulos      backend/src/modules/<módulo>/  → routes · schema (Zod) · controller · service (SQL)
+   simulación   temporizador cada 5 s en el servidor, o el script GPS backend/scripts/simulador.js
+        │  pg (consultas con parámetros $1, $2…)
+        ▼
+ PostgreSQL ───────────────────────── Neon (privada; solo la usa el backend)
+   tablas, vistas y funciones creadas por database/migrations (node-pg-migrate)
+```
+
+- **Capas del backend:** cada módulo valida la entrada con Zod (400 con `{ error, mensaje }`), el controlador
+  responde y el servicio hace el SQL. Las reglas de negocio importantes (placa, documento y licencia únicos;
+  conflictos de programación) están también en la base: índices únicos y la función `fn_conflictos_programacion`.
+- **Seguridad:** JWT firmado con `JWT_SECRET`; contraseñas con bcrypt; los dispositivos GPS usan su propio
+  `POSICIONES_TOKEN`; CORS solo para `FRONTEND_URL`; límite de intentos en login y registro.
+- **Panel ciudadano:** usa solo `/api/publico` (sin placas ni datos de conductores) y sus propias cuentas de ciudadano.
 
 ## Cómo ejecutar el proyecto
 
@@ -98,6 +125,21 @@ Abrir `backend/.env` y cambiar como mínimo:
 - `ADMIN_EMAIL` y `ADMIN_PASSWORD`: correo y clave del administrador inicial (la clave con 8 caracteres o más).
 - Opcional, para que lleguen los correos de confirmación y de recuperar contraseña: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `CORREO_REMITENTE` y `URL_PUBLICA_FRONTEND` (ver la sección *Correos de la cuenta*).
 
+Todas las variables del backend (las de ejemplo están en `backend/.env.example`):
+
+| Variable | Para qué | Obligatoria |
+|---|---|---|
+| `DATABASE_URL` | Conexión a PostgreSQL (Neon o local) | Sí |
+| `JWT_SECRET`, `JWT_EXPIRES_IN` | Firmar el token de sesión y su duración (por defecto `8h`) | Sí / no |
+| `FRONTEND_URL` | Dirección del frontend permitida por CORS | Sí en producción |
+| `PORT`, `NODE_ENV` | Puerto (3000) y entorno (`development` o `production`) | No |
+| `ADMIN_NOMBRE`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Administrador que crea `npm run crear-admin` | Para crearlo |
+| `POSICIONES_TOKEN` | Clave de los dispositivos GPS para `POST /api/posiciones` | Para el GPS o el script |
+| `API_URL`, `VELOCIDAD_SIMULADA_KMH` | Opciones del script `npm run simulador` | No |
+| `BREVO_API_KEY` o `SMTP_*`, `CORREO_REMITENTE`, `URL_PUBLICA_FRONTEND` | Correos de confirmación y de recuperar contraseña | Para enviar correos |
+
+En el frontend solo hay `VITE_API_URL` (dirección del backend), en `frontend/.env`.
+
 El `.env` nunca se sube a GitHub (ya está en `.gitignore`).
 
 ### 5. Instalar, migrar, cargar datos y crear el administrador
@@ -106,12 +148,16 @@ Todo desde `backend/`:
 
 ```bash
 npm install
-npm run migrate up      # crea las tablas, vistas y funciones (19 migraciones)
+npm run migrate up      # crea las tablas, vistas y funciones (20 migraciones)
 npm run seed            # carga la geografía y los datos de prueba
 npm run crear-admin     # crea o actualiza el administrador del .env
 ```
 
 Cada comando termina con `Migrations complete!`, `Datos de prueba listos.` y `Administrador listo: <correo>`.
+
+Los datos de prueba incluyen vehículos, conductores, los 104 barrios, rutas con trazado, puntos de recolección,
+turnos y programaciones de ejemplo (`database/seeds/004_programaciones_ejemplo.sql`). En una base que ya tenía
+los datos de antes de la entrega 4, `npm run seed -- --solo=004` agrega solo las programaciones.
 
 Para volver a cargar los datos de prueba sobre una base que ya los tiene: `npm run seed -- --reset` (no borra el administrador
 ni las cuentas de ciudadanos; sí borra denuncias, publicaciones y jornadas).
@@ -172,6 +218,8 @@ Estados de una denuncia: `pendiente` → `en_revision` o `rechazada`; `en_revisi
 
 Base de datos: migraciones `016_usuarios-rol-ciudadano` (rol, barrio y aceptación de datos en `usuarios`), `017_crear-denuncias` (denuncias, fotos, apoyos e historial) y `018_crear-comunidad` (publicaciones, comentarios, jornadas y asistentes). Todas tienen `-- Down Migration`.
 
+Fotos de perfil y de conductores: la migración `020_fotos-usuarios-conductores` crea `usuario_fotos` y `conductor_fotos`. El administrador sube su foto en **Mi cuenta** (clic en su tarjeta del menú lateral) y la de cada conductor en su perfil. Como las de denuncias, las fotos se guardan en PostgreSQL porque el disco gratuito de Render se borra en cada despliegue. El navegador las recorta cuadradas a 480 px (quedan de unos 10 a 40 KB) y el backend revisa el tipo real del archivo y el máximo de 500 KB. Endpoints: `GET/PUT/DELETE /api/auth/perfil/foto` (cada cuenta, la suya) y `GET/PUT/DELETE /api/admin/conductores/:id/foto` (solo administrador).
+
 ### Correos de la cuenta
 
 Al registrarse, el ciudadano recibe un correo con un enlace para **confirmar su correo**. Hasta confirmarlo puede consultar todo, apoyar denuncias y anotarse en jornadas, pero **no puede publicar** denuncias, publicaciones ni comentarios (la API responde 403 `Correo sin confirmar`); el panel muestra una franja amarilla con el botón *Reenviar correo*. En `/ingresar` está el enlace *¿Olvidaste tu contraseña?*, que envía un enlace para elegir una contraseña nueva.
@@ -207,7 +255,9 @@ npm test            # ejecuta toda la suite
 npm run test:watch  # modo interactivo
 ```
 
-Resultado al 07/12/2026, sin base: **261 pruebas aprobadas y 29 omitidas (290 en total), 0 fallos**. Las omitidas son las de integración, que solo corren con `TEST_DATABASE_URL` (ver abajo).
+Resultado al 14/12/2026, sin base: **504 pruebas aprobadas y 41 omitidas (545 en total), 0 fallos**. Las omitidas son las de integración, que solo corren con `TEST_DATABASE_URL` (ver abajo).
+Con `TEST_DATABASE_URL` apuntando a una rama de prueba de Neon (copia de producción con las migraciones 001 a 019): **545 de 545 aprobadas, 0 omitidas**.
+El detalle por archivo y cómo correr una sola prueba está en [`backend/README.md`](backend/README.md).
 
 Cubre:
 
@@ -218,6 +268,10 @@ Cubre:
 - conductores: crear, listar, editar, desactivar sin borrar, categorías, fecha de vencimiento, documento y licencia repetidos (409);
 - barrios: crear, listar y filtrar por comuna o texto, editar, desactivar sin borrar y nombre repetido (409);
 - rutas: validación del trazado, estados y datos de entrada; puntos de recolección por barrio; posiciones de los camiones con token del dispositivo;
+- turnos y programaciones: horas, fechas y días; rechazo de vehículo en mantenimiento o fuera de servicio, conductor inactivo y ruta suspendida; conflictos de vehículo y de conductor;
+- simulación: iniciar, detener, límite de 2 camiones, doble clic y reversión si falla a medias;
+- flujos de punta a punta (`tests/flujos-principales.test.js`): login → vehículos → conductores → rutas → programación;
+- panel ciudadano: consultas públicas sin datos personales, cuentas, correos, denuncias y comunidad;
 - CORS y JSON mal formado.
 
 Con PostgreSQL real (rama `test` de Neon o una base local) para no tocar los datos de `dev`:
@@ -244,16 +298,22 @@ Se puede hacer en la **URL pública** (recomendado para la revisión) o en local
 
 1. Sin sesión, abrir https://ecoruta-buenaventura.netlify.app/dashboard: redirige a `/login` con el aviso «Inicia sesión para continuar».
 2. Probar una contraseña incorrecta: aparece «Correo o contraseña incorrectos» y no se crea sesión.
-3. Entrar con las credenciales de demostración (se envían por Teams): se abre `/dashboard` con el menú (Vehículos, Conductores, Barrios y Rutas, Mapa de Rutas, Programación y Simulación) y los indicadores reales.
+3. Entrar con las credenciales de demostración (se envían por Teams): se abre `/dashboard` con el menú (Vehículos, Conductores, Barrios y Rutas, Mapa de Rutas, Puntos de recolección, Programación, Simulación y Participación ciudadana) y los indicadores reales.
 4. **Barrios y Rutas:** tabla de barrios con su comuna y filtros. Al intentar crear un barrio con un nombre que ya existe aparece «Ya existe un barrio llamado …».
 5. **Rutas:** abrir una ruta y recargar con F5: el trazado guardado se vuelve a dibujar en el mapa.
 6. **Mapa de Rutas** y **Puntos de recolección:** mapa de Buenaventura sin cuadros grises ni imágenes rotas.
-7. Pulsar «Cerrar sesión»: se borra el token y la aplicación vuelve a `/login`.
+7. **Programación:** crear un turno con hora de inicio y fin y una programación (ruta, vehículo, conductor, turno, fechas y días). Repetir con el mismo vehículo, el mismo turno y un día en común: aparece el aviso de conflicto y no se guarda. Un vehículo en mantenimiento no aparece para programar.
+8. **Dashboard:** la tabla de servicios del día cambia con los filtros de fecha, ruta, conductor y vehículo; «Ver recorrido» abre el mapa de esa ruta.
+9. **Simulación:** iniciar uno o dos camiones; el mapa los mueve cada 5 segundos. Detenerlos.
+10. Pulsar «Cerrar sesión»: se borra el token y la aplicación vuelve a `/login`.
 
 Evidencia por entrega:
 - [`docs/evidencia/entrega-1/`](docs/evidencia/entrega-1/README.md): acceso administrativo.
 - [`docs/evidencia/entrega-2/`](docs/evidencia/entrega-2/README.md): vehículos, conductores y dashboard.
 - [`docs/evidencia/entrega-3/`](docs/evidencia/entrega-3/README.md): barrios, rutas, mapa y URL pública.
+- [`docs/evidencia/entrega-4/`](docs/evidencia/entrega-4/README.md): programación, dashboard final, simulación, lista de chequeo y aportes.
+
+**Video de demostración (entrega 4):** [`docs/evidencia/entrega-4/video-demostracion.mp4`](docs/evidencia/entrega-4/video-demostracion.mp4), grabado desde la URL pública ([guion](docs/evidencia/entrega-4/guion-video.md)).
 
 ## URLs públicas
 
@@ -283,7 +343,14 @@ Todas las rutas `/api/admin/...` exigen `Authorization: Bearer <token>` de un us
 | POST | `/api/auth/logout` | Cerrar sesión |
 | GET | `/api/auth/perfil` | Datos del usuario del token |
 | GET | `/api/admin/dashboard-resumen` | Totales del dashboard |
-| GET | `/api/admin/servicios-hoy` | Servicios programados para hoy |
+| GET | `/api/admin/servicios-hoy` | Servicios programados para hoy (filtros `zona`, `comuna_id`, `estado`) |
+| GET, POST | `/api/admin/turnos` | Listar (`?activo=todos`) y crear turnos con hora de inicio y fin |
+| GET, PUT, PATCH, DELETE | `/api/admin/turnos/:id` | Consultar, editar y desactivar un turno (DELETE no borra) |
+| PATCH | `/api/admin/turnos/:id/estado` | Activar o desactivar un turno |
+| GET, POST | `/api/admin/programaciones` | Listar (filtros `fecha`, `ruta_id`, `vehiculo_id`, `conductor_id`, `turno_id`, `estado`) y crear programaciones |
+| POST | `/api/admin/programaciones/verificar` | Revisar validaciones y conflictos sin guardar |
+| GET, PUT, PATCH, DELETE | `/api/admin/programaciones/:id` | Consultar, editar y desactivar una programación (DELETE no borra) |
+| PATCH | `/api/admin/programaciones/:id/estado` | Programada, cancelada o inactiva |
 | GET, POST | `/api/admin/vehiculos` | Listar (`?activo=todos` incluye inactivos) y registrar vehículos |
 | GET, PUT, PATCH | `/api/admin/vehiculos/:id` | Consultar y editar un vehículo |
 | PATCH | `/api/admin/vehiculos/:id/estado` | Cambiar el estado (disponible, en servicio, mantenimiento, fuera de servicio) |
@@ -305,6 +372,13 @@ Todas las rutas `/api/admin/...` exigen `Authorization: Bearer <token>` de un us
 | GET | `/api/admin/simulacion/estado` | Camiones que se están simulando y su avance |
 | POST | `/api/admin/simulacion/iniciar` | Simular hasta 2 camiones sobre el trazado de su ruta (velocidad de 1 a 120 km/h) |
 | POST | `/api/admin/simulacion/detener` | Detener un camión (`programacion_id` o `vehiculo_id`) o todos |
+| GET | `/api/publico/...` | Panel ciudadano sin sesión: resumen, comunas, barrios, rutas y posiciones (sin placas ni conductores) |
+| POST | `/api/auth/registro` y rutas de cuenta | Cuentas de ciudadano (ver [Correos de la cuenta](#correos-de-la-cuenta)) |
+| GET, POST | `/api/denuncias`, `/api/comunidad` | Denuncias y foro del panel ciudadano (publicar exige cuenta con correo confirmado) |
+
+Respuestas: 400 datos inválidos, 401 sin sesión, 403 sin permiso, 404 no existe, 409 repetido o en conflicto
+(por ejemplo, placa repetida o programación que se cruza), 422 regla de negocio (por ejemplo, vehículo en
+mantenimiento). Las colecciones de Thunder Client están en `backend/thunder-collection_*.json`.
 
 ### Simular los camiones
 
@@ -333,13 +407,14 @@ como visitas, así que no evitan que Render se duerma.
 | 1 | Acceso administrativo | lun 23 nov 2026 | [`semana-1`](https://github.com/EcoRuta-E4/EcoRuta/releases/tag/semana-1) | Entregada |
 | 2 | Vehículos, conductores y dashboard | lun 30 nov 2026 | [`semana-2`](https://github.com/EcoRuta-E4/EcoRuta/releases/tag/semana-2) | Entregada |
 | 3 | Rutas, mapa y primera URL pública | lun 7 dic 2026 | [`semana-3`](https://github.com/EcoRuta-E4/EcoRuta/releases/tag/semana-3) | Entregada |
-| 4 | Programación y cierre | lun 14 dic 2026 | `semana-4` | En proceso |
 
 Los cierres son a las 11:59 p. m. y no se aceptan cambios posteriores.
 
 ### Correcciones de entregas anteriores
 
 Las entregas 1 y 2 **no tuvieron correcciones** del profesor, así que no hay cambios pendientes de ellas.
+Las observaciones de la entrega 3, lo corregido en la revisión de los pull requests de la entrega 4 y la lista de
+chequeo verificada en la URL pública están en [`docs/evidencia/entrega-4/`](docs/evidencia/entrega-4/README.md).
 
 Lo de las entregas 1 y 2 se volvió a verificar en la URL pública el 06/12/2026: login, rutas protegidas,
 vehículos, conductores y dashboard responden con datos reales
@@ -351,4 +426,36 @@ Ramas por tarea y pull requests, cada integrante desde su propia cuenta de GitHu
 
 ## Limitaciones y trabajo pendiente
 
-_Se completa en la entrega 4._ Funciones previstas para el próximo semestre: GPS físico (rastreadores comerciales o Arduino con ESP32) con servidor Traccar, notificaciones para los ciudadanos (las cuentas ya existen), aplicación móvil nativa y hora estimada de paso que considere el tráfico.
+### Funcionalidades terminadas
+
+- Acceso de administrador con JWT, rutas protegidas y cierre de sesión.
+- Vehículos (placa única, 4 estados) y conductores (documento y licencia únicos, categoría, vencimiento, estado), sin borrar: se desactivan.
+- 104 barrios en 12 comunas, rutas con trazado guardado en el mapa y puntos de recolección.
+- Turnos y programación del servicio con validaciones (vehículo, conductor, ruta y fechas) y detección de conflictos.
+- Dashboard con indicadores reales, servicios del día con filtros y acceso al mapa del recorrido.
+- Simulación de hasta dos camiones sobre el trazado guardado, visible en el mapa del administrador y en el panel ciudadano.
+- Panel ciudadano público, con cuentas, denuncias, foro y jornadas de limpieza.
+- Despliegue público: Netlify, Render y Neon, con los secretos en el proveedor.
+
+### Limitaciones conocidas
+
+- **Render gratuito:** el backend se duerme tras 15 minutos sin uso y tarda unos 50 segundos en despertar; la
+  simulación vive en la memoria del servidor y se pierde si se duerme, se reinicia o se vuelve a desplegar.
+- **Simulación, no GPS real:** las posiciones las genera el servidor o el script `simulador.js`.
+- **Turnos que cruzan la medianoche** (por ejemplo 22:00–02:00): no se comparan como conflicto con los del día
+  siguiente. Los turnos de los datos de prueba no cruzan la medianoche.
+- **Hora estimada de paso:** se calcula con la velocidad y la distancia sobre el trazado, sin tráfico.
+- **Correos:** el plan gratis de Brevo permite 300 al día; sin `BREVO_API_KEY` en Render no llegan los correos de
+  confirmación.
+- **Sin foto de los vehículos:** la tabla no tiene dónde guardarla; las pantallas muestran una imagen de referencia.
+- La suite normal simula la base; las 41 pruebas de integración contra PostgreSQL solo corren con `TEST_DATABASE_URL`
+  (el 14/12/2026 pasaron todas contra una rama de prueba de Neon).
+
+### Trabajo pendiente para el próximo semestre
+
+- GPS físico (rastreadores comerciales o Arduino con ESP32) con servidor **Traccar** enviando a `POST /api/posiciones`.
+- Notificaciones para los ciudadanos (las cuentas ya existen): aviso cuando el camión se acerca a su barrio.
+- Aplicación móvil nativa para ciudadanos y conductores.
+- Hora estimada de paso que considere el tráfico.
+- Conflictos de turnos que cruzan la medianoche (nueva migración de `fn_conflictos_programacion`).
+- Plan pagado o servicio siempre encendido para que la simulación no se pierda.
